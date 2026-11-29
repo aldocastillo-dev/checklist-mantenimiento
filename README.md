@@ -35,7 +35,7 @@ Supervisores de turno de mantenimiento mecánico (usuarios principales) y progra
 
 Detalle: [robustecimiento](docs/robustecimiento.md) y [permisos](docs/permisos.md) (Avance 8), [arquitectura](docs/arquitectura.md) (Avance 7).
 
-**Videos:** Avance 7, flujo con caso exitoso y de error: [ver en Google Drive](https://drive.google.com/file/d/1fCneYLfVQAqYovRSSEhnulLa-g8c7d4w/view?usp=sharing) · Avance 8, pruebas de rotura con dos cuentas: PENDIENTE: pegar aquí el enlace del video
+**Videos:** Avance 7, flujo con caso exitoso y de error: [ver en Google Drive](https://drive.google.com/file/d/1fCneYLfVQAqYovRSSEhnulLa-g8c7d4w/view?usp=sharing) · Avance 8, pruebas de rotura con dos cuentas: [ver en Google Drive](https://drive.google.com/file/d/1zx30zcUWArH9PtxbNA_qnzs5N7kAJwaV/view?usp=sharing) (narración con texto a voz de Clipchamp, a partir de un guion escrito por el equipo)
 
 **Qué necesita:** Node.js 20.6 o superior (probado con la versión 22) y una cuenta gratuita en [Supabase](https://supabase.com). No se instalan librerías: no hay `npm install`.
 

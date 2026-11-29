@@ -104,6 +104,15 @@ Las cinco de la clase 6.1, más casos de las seis familias de la clase 7.1. Las 
 
 ## Prueba en la dirección publicada
 
-| Intento | Resultado | Fecha |
+Las corrió Aldo Castillo el **28-11-2026** en la versión publicada en Vercel (vista previa de la rama `dev`), con la base real en Supabase y las dos cuentas de prueba.
+
+| Intento | Resultado | Evidencia |
 |---|---|---|
-| Los 5 intentos de arriba, en https://checklist-mantenimiento-src.vercel.app con las cuentas de prueba | PENDIENTE: anotar «Pasa» o «Falla» | PENDIENTE |
+| 1. Campo obligatorio vacío (detalle con solo espacios) | Aviso «Escribe lo que se hizo en la actividad, o pega tu reporte» y no avanza. **Pasa.** | [captura](img/av8/01-campo-vacio.png) |
+| 2. Doble clic en «Guardar y enviar» | Un solo folio (24), y «Mis checklists» muestra un solo checklist. **Pasa.** | [folio](img/av8/03-doble-clic-folio24.png) · [lista](img/av8/04-mis-checklists.png) |
+| 3. Texto de longitud excesiva | El campo no acepta más de 2.000 caracteres. **Pasa.** | [captura](img/av8/02-texto-largo.png) |
+| 4. Conexión interrumpida al enviar (Señal: Sin señal) | «Pendiente de envío · Quedó guardado en este teléfono». Al volver la señal: «Volvió la señal: se envió 1 checklist pendiente», con su folio. **Pasa.** | [pendiente](img/av8/05-sin-senal-pendiente.png) · [enviado](img/av8/06-volvio-senal-enviado.png) |
+| 5. Registro inexistente (`#/ver/99999`) | «No encontrado: ese checklist no existe o no tienes acceso a él», con «Volver a la lista». **Pasa.** | [captura](img/av8/07-registro-inexistente.png) |
+| Consultar como programador | La «Bandeja» muestra todos los checklists, con el nombre de quien los entregó. **Pasa.** | [captura](img/av8/09-bandeja-programador.png) |
+| Recibir y completar la OT | Folio 24 queda «Recibido ✓», con el N° de OT y la hora. **Pasa.** | [captura](img/av8/10-recibido-folio24.png) |
+| Dar de baja (anular) | Folio 26 queda «Anulado», con fecha y motivo, y «No se borró». **Pasa.** | [captura](img/av8/11-anulado-folio26.png) |

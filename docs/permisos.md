@@ -28,7 +28,7 @@ Cada acción pasa por tres revisiones. Si cualquiera dice que no, no ocurre.
 
 **Claves**
 - El servidor usa dos variables de entorno, guardadas en Vercel: `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. Esta última es la clave **pública**: sola no da acceso a nada, porque las tablas solo responden a usuarios con sesión y según su rol.
-- La clave **secreta** (la que se salta las reglas) **ya no la usa la aplicación**. Se borró de Vercel y queda solo para el administrador en el panel de Supabase.
+- La clave **secreta** (la que se salta las reglas) **ya no la usa la aplicación**. Se borra de Vercel al publicar esta versión y queda solo para el administrador en el panel de Supabase.
 - `.env.example` tiene solo los nombres y `.gitignore` excluye `.env`.
 - Las contraseñas las revisa Supabase. El servidor no las guarda ni las registra.
 
@@ -113,11 +113,18 @@ Cada prueba se hizo con las dos cuentas de prueba: supervisor (Juan Pérez) y pr
 
 | Prueba | Resultado | Minuto del video |
 |---|---|---|
-| **1. Acceder a una dirección interna sin haber iniciado sesión** (abrir `…/#/lista` en una ventana de incógnito; pedir `/api/checklists` sin token) | La pantalla lleva a «Iniciar sesión». La API responde 401 «Inicia sesión para continuar». La base, sin token, responde «permission denied». **Pasa.** | PENDIENTE |
-| **2. Solicitar el registro de otro usuario modificando el identificador en la dirección** (el supervisor abre `#/ver/1`, un checklist que no es suyo) | «No encontrado: ese checklist no existe o no tienes acceso a él». La API responde 404 y la base no devuelve la fila. **Pasa.** | PENDIENTE |
-| **3. Ejecutar una acción no permitida para el rol sin utilizar la interfaz** (el supervisor manda «recibir» desde la consola del navegador; el programador manda «crear»; el supervisor llama directo a Supabase con su token para anular un checklist ajeno) | El servidor responde 403 «Tu rol (Supervisor) no permite recibir checklists» y 403 «Tu rol (Programador) no permite crear checklists». Directo a Supabase, RLS devuelve una lista vacía y la fila no cambia. **Pasa.** | PENDIENTE |
-| **4. Revisar el repositorio, incluido su historial, en busca de credenciales expuestas** (búsqueda de claves `sb_secret_`, JWT `eyJhbGci`, contraseñas y archivos `.env` en todos los commits) | No hay claves ni contraseñas en el código, en `.env.example` ni en el historial. `.env` está en `.gitignore`. **Pasa.** | PENDIENTE |
+| **1. Acceder a una dirección interna sin haber iniciado sesión** (abrir `…/#/lista` en una ventana de incógnito; pedir `/api/checklists` sin token) | La pantalla lleva a «Iniciar sesión». La API responde 401 «Inicia sesión para continuar». La base, sin token, responde «permission denied». **Pasa.** | 0:07 |
+| **2. Solicitar el registro de otro usuario modificando el identificador en la dirección** (el supervisor abre `#/ver/1`, un checklist que no es suyo) | «No encontrado: ese checklist no existe o no tienes acceso a él». La API responde 404 y la base no devuelve la fila. **Pasa.** | 0:33 |
+| **3. Ejecutar una acción no permitida para el rol sin utilizar la interfaz** (el supervisor manda «recibir» desde la consola del navegador; el programador manda «crear»; el supervisor llama directo a Supabase con su token para anular un checklist ajeno) | El servidor responde 403 «Tu rol (Supervisor) no permite recibir checklists» y 403 «Tu rol (Programador) no permite crear checklists». Directo a Supabase, RLS devuelve una lista vacía y la fila no cambia. **Pasa.** | 0:52 (y 1:12, la misma acción con el programador sí funciona) |
+| **4. Revisar el repositorio, incluido su historial, en busca de credenciales expuestas** (búsqueda de claves `sb_secret_`, JWT `eyJhbGci`, contraseñas y archivos `.env` en todos los commits) | No hay claves ni contraseñas en el código, en `.env.example` ni en el historial. `.env` está en `.gitignore`. **Pasa.** | 1:29 |
 
-Las pruebas 1 a 3 las corrimos primero en una prueba automática con dos cuentas (25-11-2026, todas pasan), y luego en la dirección publicada para el video.
+Las pruebas 1 a 3 las corrimos primero en una prueba automática con dos cuentas (25-11-2026, todas pasan). Después las repetimos el **28-11-2026** en la versión publicada en Vercel (vista previa de la rama `dev`, con la base real en Supabase), y quedaron en el video.
 
-**Video de las pruebas (2 a 3 minutos):** PENDIENTE: pegar aquí el enlace del video.
+Evidencia, además del video:
+- [registro ajeno: «No encontrado»](img/av8/08-registro-ajeno.png)
+- [consola: 403 «Tu rol (Supervisor) no permite recibir checklists»](img/av8/12-consola-403-supervisor.png)
+- [el programador sí recibe](img/av8/10-recibido-folio24.png)
+
+Otra prueba que hicimos sin querer: al tratar de cambiar la empresa de un perfil desde el editor SQL de Supabase con el rol `authenticated`, la base respondió «permission denied for table perfiles». Ningún usuario puede cambiarse su propio rol ni sus datos.
+
+**Video de las pruebas:** [ReporteMtto · Avance 8 · Pruebas de permisos](https://drive.google.com/file/d/1zx30zcUWArH9PtxbNA_qnzs5N7kAJwaV/view?usp=sharing) (1:49, con las dos cuentas de prueba; narración con texto a voz de Clipchamp a partir de un guion escrito por el equipo).
