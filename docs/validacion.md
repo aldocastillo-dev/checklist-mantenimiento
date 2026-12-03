@@ -27,20 +27,49 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 | **Aviso de cruces al capataz:** si dos actividades se cruzan en el horario, se le avisa (no se bloquea). Al supervisor no, porque puede tener varias cuadrillas a la vez | Trabajo diario: el capataz tiene una sola cuadrilla | HU-01 | [captura](img/vf/04-capataz-cruce.png) |
 | **Catálogo editable por el programador:** áreas → equipos → sub equipos. Se pueden agregar, renombrar, quitar y reactivar sin tocar el código. Quitar no borra: los checklists antiguos conservan el nombre | Las listas estaban fijas en el código y Chancado y Transporte intermedio compartían la misma lista provisoria | HU-01 | [captura](img/vf/05-catalogo-programador.png) |
 
+**Entrar con un usuario (3-12-2026, antes de las sesiones).** Además del correo, se puede entrar con un usuario corto, por ejemplo «jperez». Por dentro corresponde a la cuenta jperez@example.com, así los capataces no necesitan un correo real para tener cuenta.
+
+**Ajustes del documento hechos por el equipo (3-12-2026), también antes de las sesiones.** La firma se recorta al trazo y se imprime al doble de alto en el recuadro FIRMA, sin cambiar el tamaño de ningún recuadro, y se dibuja con tinta azul, como un lápiz pasta.
+
 **Qué quedó fuera** (diseño completo en [diseno-version-final.md](diseno-version-final.md)): proyectos de reportabilidad para varias empresas, meta configurable por proyecto, grupos de turno 7x7 y la pantalla de cumplimiento. Son otro flujo (la administración que hace el programador), cambian buena parte de la base de datos y no alcanzaríamos a dejarlos probados antes de las sesiones. Quedan como limitación conocida y próxima versión.
 
 **Cómo se verificó** (antes de publicar):
 - El SQL nuevo se ejecutó **dos veces seguidas** sobre una copia de la base del Avance 8 con datos. No falló, no borró nada, y los checklists antiguos quedaron como checklists de una actividad, con la misma duración y las mismas horas hombre.
 - Las **34 pruebas de políticas del Avance 8** siguen pasando, más **15 pruebas nuevas** de la base: crear con actividades (todo o nada), envío repetido, agregar actividades a un checklist ya enviado (rechazado), OT solo del programador, catálogo solo del programador, nadie borra.
-- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **41 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
+- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **46 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
 
 ## 1. MVP del flujo principal
 
-Se completa antes de las sesiones: historias del flujo principal, dirección publicada y definición de terminado.
+Historias, dirección publicada y lo que queda fuera: en el [README](../README.md#mvp-del-flujo-principal-avance-9).
+
+**Definición de terminado** (clase 7.1), revisada antes de las sesiones:
+
+| Condición | Cómo se cumple |
+|---|---|
+| Cumple los criterios de aceptación de su historia | CA-1 a CA-8 en [pruebas.md](pruebas.md) |
+| Sus filas del plan fueron ejecutadas y anotadas | [pruebas.md](pruebas.md), sección «Resultado de la ejecución» |
+| Muestra estado de carga y mensaje de error entendible | Avance 8 ([robustecimiento.md](robustecimiento.md)) y filas de error del plan |
+| Respeta los permisos definidos | Avance 8 ([permisos.md](permisos.md)) y CA-8 |
+| Está desplegada y funciona | Dirección publicada desde `main` (PR #9) |
+| No tiene fallas que bloqueen el flujo principal | Registro de fallas en [pruebas.md](pruebas.md) |
 
 ## 2. Ronda de validación con usuarios
 
-Se completa con las sesiones (al menos 5 participantes del perfil de usuario, con consentimiento firmado y grabación).
+Tareas, guion y condiciones: [guion-sesiones.md](guion-sesiones.md).
+
+**Condiciones de esta ronda (declaradas):**
+- **Momento.** Las sesiones se hacen durante la semana de trabajo en faena del integrante que trabaja allí, antes del 7 de diciembre. Por eso no siguen la organización sugerida del enunciado (sesiones del 7 al 14): del 7 al 13 ese integrante está de descanso, fuera de la faena.
+- **Duración.** Cada sesión dura unos **10 minutos** (2 tareas y 2 preguntas) y no los 20 sugeridos. Es el tiempo que un capataz puede dejar su frente de trabajo.
+- **Grabación.** Se graba solo la pantalla del teléfono, con audio, porque en faena no se graban personas ni instalaciones.
+- **Facilitación.** Facilita una sola persona y la grabación reemplaza a quien anota, porque el resto del equipo no puede entrar a la faena.
+
+**Prueba piloto (3-12-2026, no cuenta entre las 5 sesiones).** Antes de la ronda, un supervisor probó la app publicada para comprobar que el guion se entendía.
+- **Lo que pasó:** eligió el turno y la fecha sin problemas. Le costó escribir las horas: quería poner 14:00, pero el selector de hora del teléfono mostraba AM y PM.
+- **Qué cambiamos:** las horas pasaron a un campo de **24 horas** que no depende de la configuración del teléfono. Se puede escribir «1400», «14:00» o «9», y la app lo deja como 14:00 o 09:00. Si se escribe una hora que no existe, como 25:00, avisa.
+- **Cuándo:** lo cambiamos **antes** de la primera sesión, para que las 5 sesiones se hagan sobre la misma versión.
+- **Verificación:** 3 revisiones nuevas en la prueba automática.
+
+Las hojas de registro de cada participante se agregan aquí, sin nombres, como «Participante 1» a «Participante 5».
 
 ## 3. Reunión con quien decide
 

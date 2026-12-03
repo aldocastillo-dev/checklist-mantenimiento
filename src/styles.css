@@ -332,7 +332,12 @@ body.con-doc { overflow: hidden; }
 .d-val.chico { font-size: 7pt; line-height: 2.5mm; margin-top: -1mm; }
 .d-caja.firma { padding: 1.1mm 1mm 0; }
 .d-caja.firma .d-etq { font-weight: 400; }
-.d-caja.firma img { height: 5.2mm; max-width: 100%; display: block; margin: 0 auto; object-fit: contain; }
+/* La firma sale al doble de alto que el recuadro, centrada en la misma posición: puede sobresalir arriba y abajo
+   (como en papel), sin cambiar el tamaño de ningún recuadro */
+.d-caja.firma .d-val { max-height: none; overflow: visible; }
+.d-caja.firma img { position: absolute; left: 0; top: 52%; transform: translateY(-50%); width: 100%; height: 11.5mm;
+  object-fit: contain; z-index: 3; pointer-events: none; }   /* encima de la etiqueta, como una firma en papel */
+.d-caja.firma .d-etq { z-index: 2; }
 .d-reg { grid-template-columns: 1fr 1fr 1fr 1fr !important; column-gap: 6mm !important; padding-top: 2.6mm; }
 .d-reg .d-caja { height: 12.7mm; padding-top: 2mm; }
 .d-reg .d-etq { background: #EE7A30; border-radius: 1mm; height: 4.4mm; font-size: 6.5pt; }
@@ -361,3 +366,5 @@ body.con-doc { overflow: hidden; }
   .hoja { transform: none !important; break-after: page; page-break-after: always; }
   .hoja-wrap:last-child .hoja { break-after: auto; page-break-after: auto; }
 }
+
+.hora { font-variant-numeric: tabular-nums; letter-spacing: .5px; }
