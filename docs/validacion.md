@@ -27,6 +27,8 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 | **Aviso de cruces al capataz:** si dos actividades se cruzan en el horario, se le avisa (no se bloquea). Al supervisor no, porque puede tener varias cuadrillas a la vez | Trabajo diario: el capataz tiene una sola cuadrilla | HU-01 | [captura](img/vf/04-capataz-cruce.png) |
 | **Catálogo editable por el programador:** áreas → equipos → sub equipos. Se pueden agregar, renombrar, quitar y reactivar sin tocar el código. Quitar no borra: los checklists antiguos conservan el nombre | Las listas estaban fijas en el código y Chancado y Transporte intermedio compartían la misma lista provisoria | HU-01 | [captura](img/vf/05-catalogo-programador.png) |
 
+**Entrar con un usuario (3-12-2026, antes de las sesiones).** Además del correo, se puede entrar con un usuario corto, por ejemplo «jperez». Por dentro corresponde a la cuenta jperez@example.com, así los capataces no necesitan un correo real para tener cuenta.
+
 **Ajustes del documento hechos por el equipo (3-12-2026), también antes de las sesiones.** La firma se recorta al trazo y se imprime al doble de alto en el recuadro FIRMA, sin cambiar el tamaño de ningún recuadro, y se dibuja con tinta azul, como un lápiz pasta.
 
 **Qué quedó fuera** (diseño completo en [diseno-version-final.md](diseno-version-final.md)): proyectos de reportabilidad para varias empresas, meta configurable por proyecto, grupos de turno 7x7 y la pantalla de cumplimiento. Son otro flujo (la administración que hace el programador), cambian buena parte de la base de datos y no alcanzaríamos a dejarlos probados antes de las sesiones. Quedan como limitación conocida y próxima versión.
@@ -34,7 +36,7 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 **Cómo se verificó** (antes de publicar):
 - El SQL nuevo se ejecutó **dos veces seguidas** sobre una copia de la base del Avance 8 con datos. No falló, no borró nada, y los checklists antiguos quedaron como checklists de una actividad, con la misma duración y las mismas horas hombre.
 - Las **34 pruebas de políticas del Avance 8** siguen pasando, más **15 pruebas nuevas** de la base: crear con actividades (todo o nada), envío repetido, agregar actividades a un checklist ya enviado (rechazado), OT solo del programador, catálogo solo del programador, nadie borra.
-- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **44 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
+- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **46 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
 
 ## 1. MVP del flujo principal
 

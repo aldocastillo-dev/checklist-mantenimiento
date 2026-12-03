@@ -27,6 +27,7 @@
       'Correa Pila Mina', 'Correa Complementaria', 'Correa 442']
   };
 
+  var DOMINIO_USUARIOS = 'example.com';         // dominio de las cuentas que se crean con un usuario y sin correo real
   var CLAVE_SES = 'reportemtto.sesion';         // sesión iniciada en este navegador
   var CLAVE_PEND = 'reportemtto.pendientes';    // + id del usuario: pendientes de cada cuenta por separado
   var CLAVE_CAT = 'reportemtto.catalogo';       // última copia del catálogo, para usarlo sin señal
@@ -480,8 +481,9 @@
         '<div><p class="paso">Bienvenido</p><h1>Iniciar sesión</h1></div>' +
         '<p class="ayuda">Entra con la cuenta que te entregó el administrador. Sin sesión no se puede ver ni enviar nada.</p>' +
         (S.avisoLogin ? '<div class="banner-error" role="alert"><strong>' + esc(S.avisoLogin) + '</strong></div>' : '') +
-        '<div class="campo"><label for="email">Correo *</label>' +
-          '<input type="email" id="email" autocomplete="username" maxlength="120" aria-describedby="err-email" value="' + esc(S.emailLogin) + '">' + campoErr('email') + '</div>' +
+        '<div class="campo"><label for="email">Usuario o correo *</label>' +
+          '<input type="text" id="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" aria-describedby="ayuda-email err-email" value="' + esc(S.emailLogin) + '">' +
+          '<p class="ayuda" id="ayuda-email">Por ejemplo «jperez», o tu correo completo.</p>' + campoErr('email') + '</div>' +
         '<div class="campo"><label for="password">Contraseña *</label>' +
           '<input type="password" id="password" autocomplete="current-password" maxlength="128" aria-describedby="err-password">' + campoErr('password') + '</div>' +
         '<p class="err" id="err-login" role="alert"></p>' +
@@ -494,15 +496,18 @@
       var email = $('#email').value.trim(), pass = $('#password').value;
       S.emailLogin = email;
       var errs = {};
-      if (!email) errs.email = 'Escribe tu correo.';
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'El correo no es válido. Revisa que tenga @ y un dominio, por ejemplo nombre@empresa.cl.';
+      if (!email) errs.email = 'Escribe tu usuario o tu correo.';
+      else if (email.indexOf('@') >= 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'El correo no es válido. Revisa que tenga @ y un dominio, por ejemplo nombre@empresa.cl.';
+      else if (email.indexOf('@') < 0 && !/^[A-Za-z0-9._-]{2,60}$/.test(email)) errs.email = 'El usuario va sin espacios ni tildes, por ejemplo «jperez».';
       if (!pass) errs.password = 'Escribe tu contraseña.';
       $('#err-login').textContent = '';
       if (aplicarErrores(['email', 'password'], errs)) return;
       if (!S.senal) { $('#err-login').textContent = '⚠ No hay señal. Para iniciar sesión necesitas conexión.'; return; }
       S.ocupado = true;
       var b = $('#entrar'); b.disabled = true; b.textContent = 'Entrando…'; b.setAttribute('aria-busy', 'true');
-      pedir('POST', '/api/sesion', { email: email, password: pass }).then(function (r) {
+      // Un usuario sin @ (por ejemplo «jperez») es la cuenta jperez@example.com: así las cuentas no necesitan un correo real.
+      var correo = email.indexOf('@') >= 0 ? email : email.toLowerCase() + '@' + DOMINIO_USUARIOS;
+      pedir('POST', '/api/sesion', { email: correo, password: pass }).then(function (r) {
         S.ocupado = false;
         if (r.ok && r.datos.access_token) {
           guardarSesion(r.datos); S.avisoLogin = ''; cargarPendientes();
