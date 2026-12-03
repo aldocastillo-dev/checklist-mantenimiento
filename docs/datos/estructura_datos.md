@@ -114,3 +114,30 @@ Campos obligatorios (los que no pueden quedar vacíos):
 |---|---|---|---|---|
 | 1 | 101 | 1 | entrega | firmas/101_entrega.png |
 | 2 | 102 | 1 | entrega | firmas/102_entrega.png |
+
+## 3. Versión final: cómo quedó en la base
+
+La estructura preliminar de arriba se mantiene como registro del Avance 3. En la versión final cambió así (detalle en `supabase/schema.sql`):
+
+```mermaid
+erDiagram
+    PERFILES ||--o{ CHECKLISTS : "crea"
+    CHECKLISTS ||--|{ ACTIVIDADES : "tiene de 1 a 20"
+    CATALOGO ||--o{ CATALOGO : "contiene"
+```
+
+| Tabla | Qué guarda | Cambio respecto del diseño preliminar |
+|---|---|---|
+| `checklists` | La cabecera de la hoja: área, equipos (los de sus actividades), fecha y turno, quién entrega (`creado_por`), cargo, **firma** (imagen PNG), observaciones, traslado, espera de bloqueo, N° de trabajadores, duración total, horas hombre y estado (enviado, recibido o anulado, con quién y cuándo) | Ya no registra una sola actividad: las actividades pasan a su propia tabla. La firma de quien entrega queda en la misma fila, en vez de una tabla FIRMA aparte (la de quien recibe sigue en papel) |
+| `actividades` | Las líneas de «Evaluación de las actividades ejecutadas»: N°, equipo, equipo de la actividad (sub equipo), detalle realizado, hora de inicio y de término, duración y N° OT SAP | Nueva. Los checklists antiguos quedaron como checklists de una actividad |
+| `catalogo` | Áreas, equipos y sub equipos (cada uno cuelga del anterior), con `activo` para quitarlos sin borrarlos | Nueva. Antes las listas estaban fijas en el código |
+| `perfiles` | Nombre, rol y empresa de cada cuenta | Es la tabla USUARIO; el correo y la contraseña los guarda Supabase Auth |
+
+**Ejemplo (datos ficticios):** el checklist 3, de Chancado del 02-12-2026 en turno día, tiene 2 actividades:
+
+| id_actividad | id_checklist | n | equipo | equipo_actividad | hora_inicio | hora_termino | duracion_min | n_ot |
+|---|---|---|---|---|---|---|---|---|
+| 3 | 3 | 1 | Correa de Finos L2 | Polea de cola | 08:30 | 10:00 | 90 | |
+| 4 | 3 | 2 | Correa de Finos L2 | Polea motriz | 10:00 | 12:00 | 120 | 111254880 |
+
+Con 30 min de espera de bloqueo y 3 trabajadores, la base calcula: duración 210 min y horas hombre = (210 + 0 + 30) × 3 / 60 = 12,0.

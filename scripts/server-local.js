@@ -1,13 +1,17 @@
 'use strict';
-/* Servidor local para probar la PoC sin Vercel: sirve la carpeta src/ y las funciones /api/checklists y /api/sesion.
+/* Servidor local para probar la PoC sin Vercel: sirve la carpeta src/ y las funciones /api/checklists, /api/sesion y /api/catalogo.
    Uso: node --env-file=.env scripts/server-local.js   (abre http://localhost:3000) */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const FUNCIONES = { '/api/checklists': require('../src/api/checklists.js'), '/api/sesion': require('../src/api/sesion.js') };
+const FUNCIONES = {
+  '/api/checklists': require('../src/api/checklists.js'),
+  '/api/sesion': require('../src/api/sesion.js'),
+  '/api/catalogo': require('../src/api/catalogo.js')
+};
 
 const RAIZ = path.join(__dirname, '..', 'src');
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const PUERTO = process.env.PORT || 3000;
 
 http.createServer((req, res) => {
@@ -18,7 +22,7 @@ http.createServer((req, res) => {
   if (handler) {
     req.query = Object.fromEntries(u.searchParams);
     let datos = '';
-    req.on('data', (c) => { datos += c; if (datos.length > 100000) req.destroy(); });
+    req.on('data', (c) => { datos += c; if (datos.length > 500000) req.destroy(); });
     req.on('end', () => {
       try { req.body = datos ? JSON.parse(datos) : undefined; } catch (e) { req.body = undefined; }
       // Mismos métodos de ayuda que ofrece Vercel

@@ -1,6 +1,9 @@
--- Base de datos de ReporteMtto (Avance 8). Pegar TODO y ejecutar en Supabase: SQL Editor -> New query -> Run.
+-- Base de datos de ReporteMtto (versión final, Avance 9). Pegar TODO y ejecutar en Supabase: SQL Editor -> New query -> Run.
+-- En el SQL Editor, el rol de arriba a la derecha debe ser «postgres».
 -- Se puede ejecutar más de una vez: crea lo que falta y actualiza las reglas sin borrar datos.
--- Es la tabla CHECKLIST de docs/datos/estructura_datos.md, más los perfiles con el rol de cada usuario.
+-- Tablas: checklists (la cabecera del reporte: área, fecha, turno, quién entrega, firma, horas),
+-- actividades (las líneas de la tabla «Evaluación de las actividades ejecutadas»), catalogo (áreas, equipos y
+-- sub equipos que administra el programador) y perfiles (el rol de cada usuario).
 
 ------------------------------------------------------------------------------------------------
 -- 1. Tabla de checklists
@@ -36,6 +39,24 @@ alter table public.checklists add column if not exists recibido_por uuid referen
 alter table public.checklists add column if not exists anulado_en timestamptz;
 alter table public.checklists add column if not exists anulado_por uuid references auth.users (id);
 alter table public.checklists add column if not exists motivo_anulacion text;
+-- Versión final: la firma de quien entrega (imagen PNG, dibujada en el teléfono).
+alter table public.checklists add column if not exists firma text;
+alter table public.checklists drop constraint if exists checklists_firma_check;
+alter table public.checklists add constraint checklists_firma_check
+  check (firma is null or (firma like 'data:image/png;base64,%' and char_length(firma) <= 200000));
+
+-- Versión final: un reporte tiene varias actividades (tabla «actividades»). El equipo, el detalle, las horas y la OT
+-- de cada línea pasan allá; en la cabecera quedan solo para los checklists antiguos.
+alter table public.checklists alter column equipo_actividad  drop not null;
+alter table public.checklists alter column hora_inicio       drop not null;
+alter table public.checklists alter column hora_termino      drop not null;
+alter table public.checklists alter column detalle_realizado drop not null;
+-- El recuadro EQUIPO de la cabecera junta los equipos de todas las actividades.
+alter table public.checklists drop constraint if exists checklists_equipo_check;
+alter table public.checklists add constraint checklists_equipo_check check (char_length(equipo) between 1 and 200);
+-- La duración del reporte es la suma de sus actividades: puede pasar de 24 h si hubo cuadrillas en paralelo.
+alter table public.checklists drop constraint if exists checklists_duracion_min_check;
+alter table public.checklists add constraint checklists_duracion_min_check check (duracion_min between 0 and 20000);
 
 -- Estados del checklist (lista cerrada) y coherencia de la baja lógica.
 alter table public.checklists drop constraint if exists checklists_estado_check;
@@ -64,14 +85,56 @@ language sql stable security definer set search_path = ''
 as $$ select rol from public.perfiles where id = auth.uid() $$;
 
 ------------------------------------------------------------------------------------------------
+-- 2b. Actividades del reporte: las líneas de «Evaluación de las actividades ejecutadas»
+------------------------------------------------------------------------------------------------
+create table if not exists public.actividades (
+  id_actividad      bigint generated always as identity primary key,
+  id_checklist      bigint  not null references public.checklists (id_checklist),
+  n                 integer not null check (n between 1 and 20),
+  equipo            text    not null check (char_length(btrim(equipo)) between 1 and 80),
+  equipo_actividad  text    not null check (char_length(btrim(equipo_actividad)) between 1 and 120),
+  detalle_realizado text    not null check (char_length(btrim(detalle_realizado)) between 1 and 2000),
+  hora_inicio       time    not null,
+  hora_termino      time    not null check (hora_termino <> hora_inicio),
+  duracion_min      integer not null default 0 check (duracion_min between 0 and 1439),
+  n_ot              text    check (n_ot ~ '^[0-9]{9}$'),
+  unique (id_checklist, n)
+);
+
+------------------------------------------------------------------------------------------------
+-- 2c. Catálogo de áreas, equipos y sub equipos (lo administra el programador desde la app)
+------------------------------------------------------------------------------------------------
+create table if not exists public.catalogo (
+  id        bigint generated always as identity primary key,
+  tipo      text    not null check (tipo in ('area', 'equipo', 'sub')),
+  padre     bigint  references public.catalogo (id),
+  nombre    text    not null check (char_length(btrim(nombre)) between 1 and 80),
+  activo    boolean not null default true,
+  creado_en timestamptz not null default now(),
+  check ((tipo = 'area') = (padre is null))
+);
+-- No se repite un nombre dentro del mismo padre (sin importar mayúsculas).
+create unique index if not exists catalogo_unico on public.catalogo (coalesce(padre, 0), lower(btrim(nombre)));
+
+------------------------------------------------------------------------------------------------
 -- 3. Reglas que la base aplica sola en cada alta y cada cambio
 ------------------------------------------------------------------------------------------------
 create or replace function public.checklists_reglas() returns trigger
 language plpgsql set search_path = ''
 as $$
+declare n_act integer; suma integer;
 begin
   -- La base calcula la duración y las horas hombre: no confía en lo que llegue.
-  new.duracion_min := ((extract(epoch from new.hora_termino)::int - extract(epoch from new.hora_inicio)::int) / 60 + 1440) % 1440;
+  -- Reporte con actividades: suma de sus duraciones. Checklist antiguo: de la hora de inicio a la de término.
+  select count(*), coalesce(sum(a.duracion_min), 0) into n_act, suma
+    from public.actividades a where a.id_checklist = new.id_checklist;
+  if n_act > 0 then
+    new.duracion_min := suma;
+  elsif new.hora_inicio is not null and new.hora_termino is not null then
+    new.duracion_min := ((extract(epoch from new.hora_termino)::int - extract(epoch from new.hora_inicio)::int) / 60 + 1440) % 1440;
+  else
+    new.duracion_min := 0;
+  end if;
   new.horas_hombre := round(((new.duracion_min + new.min_traslado + new.min_espera_bloqueo) * new.n_trabajadores)::numeric / 60, 1);
 
   if tg_op = 'UPDATE' then
@@ -106,15 +169,149 @@ drop trigger if exists checklists_sin_borrar on public.checklists;
 create trigger checklists_sin_borrar before delete on public.checklists
   for each row execute function public.checklists_sin_borrar();
 
+-- Cada actividad: la base calcula su duración, y solo el programador cambia su N° de OT.
+create or replace function public.actividades_reglas() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  new.duracion_min := ((extract(epoch from new.hora_termino)::int - extract(epoch from new.hora_inicio)::int) / 60 + 1440) % 1440;
+  if tg_op = 'UPDATE' and new.n_ot is distinct from old.n_ot and auth.uid() is not null
+     and coalesce(public.mi_rol(), '') <> 'programador' then
+    raise exception 'Solo el programador puede cambiar el N° de OT' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists actividades_reglas on public.actividades;
+create trigger actividades_reglas before insert or update on public.actividades
+  for each row execute function public.actividades_reglas();
+
+-- Al agregar una actividad, la cabecera recalcula su duración y sus horas hombre (con las reglas de arriba).
+-- «security definer»: el supervisor no tiene permiso para actualizar la cabecera; esta función solo toca esas dos cifras.
+create or replace function public.actividades_totales() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.checklists set duracion_min = duracion_min where id_checklist = new.id_checklist;
+  return null;
+end $$;
+revoke all on function public.actividades_totales() from public, anon, authenticated;
+drop trigger if exists actividades_totales on public.actividades;
+create trigger actividades_totales after insert on public.actividades
+  for each row execute function public.actividades_totales();
+
+drop trigger if exists actividades_sin_borrar on public.actividades;
+create trigger actividades_sin_borrar before delete on public.actividades
+  for each row execute function public.checklists_sin_borrar();
+
+-- Catálogo: un equipo cuelga de un área y un sub equipo de un equipo. Nada se borra: se desactiva.
+create or replace function public.catalogo_reglas() returns trigger
+language plpgsql set search_path = ''
+as $$
+declare tipo_padre text;
+begin
+  new.nombre := btrim(new.nombre);
+  if new.padre is not null then
+    select c.tipo into tipo_padre from public.catalogo c where c.id = new.padre;
+    if tipo_padre is distinct from (case new.tipo when 'equipo' then 'area' when 'sub' then 'equipo' end) then
+      raise exception 'Un equipo va dentro de un área, y un sub equipo dentro de un equipo' using errcode = '23514';
+    end if;
+  end if;
+  if tg_op = 'UPDATE' then new.tipo := old.tipo; new.padre := old.padre; new.creado_en := old.creado_en; end if;
+  return new;
+end $$;
+drop trigger if exists catalogo_reglas on public.catalogo;
+create trigger catalogo_reglas before insert or update on public.catalogo
+  for each row execute function public.catalogo_reglas();
+
+create or replace function public.catalogo_sin_borrar() returns trigger
+language plpgsql set search_path = ''
+as $$ begin raise exception 'El catálogo no se borra: se desactiva' using errcode = '42501'; end $$;
+drop trigger if exists catalogo_sin_borrar on public.catalogo;
+create trigger catalogo_sin_borrar before delete on public.catalogo
+  for each row execute function public.catalogo_sin_borrar();
+
+------------------------------------------------------------------------------------------------
+-- 3b. Operaciones completas (cada una es todo o nada)
+------------------------------------------------------------------------------------------------
+-- Crear un reporte con todas sus actividades. «security invoker»: corren las políticas RLS de quien llama.
+-- Si el mismo envío llega dos veces (mismo id_envio), no crea otro: devuelve el folio del primero.
+create or replace function public.crear_reporte(p jsonb) returns jsonb
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  v_id bigint; v_rep boolean := false; a jsonb; i integer := 0; r record;
+  acts jsonb := p -> 'actividades';
+begin
+  if coalesce(public.mi_rol(), '') not in ('supervisor', 'capataz') then
+    raise exception 'Solo el supervisor o el capataz crean reportes' using errcode = '42501';
+  end if;
+  if jsonb_typeof(acts) is distinct from 'array' or jsonb_array_length(acts) not between 1 and 20 then
+    raise exception 'El reporte debe tener entre 1 y 20 actividades' using errcode = '23514';
+  end if;
+
+  insert into public.checklists (area, equipo, fecha_turno, turno, observaciones, n_trabajadores, min_traslado,
+                                 min_espera_bloqueo, cargo, id_envio, firma)
+  values (p ->> 'area', p ->> 'equipo', (p ->> 'fecha_turno')::date, p ->> 'turno', nullif(p ->> 'observaciones', ''),
+          (p ->> 'n_trabajadores')::int, coalesce((p ->> 'min_traslado')::int, 0), coalesce((p ->> 'min_espera_bloqueo')::int, 0),
+          case public.mi_rol() when 'supervisor' then 'Supervisor' else 'Capataz' end,   -- el cargo sale de la cuenta
+          nullif(p ->> 'id_envio', ''), nullif(p ->> 'firma', ''))
+  on conflict (id_envio) do nothing
+  returning id_checklist into v_id;
+
+  if v_id is null then                       -- ya estaba guardado
+    select c.id_checklist into v_id from public.checklists c where c.id_envio = p ->> 'id_envio';
+    if v_id is null then raise exception 'Ese código de envío ya se usó' using errcode = '23505'; end if;
+    v_rep := true;
+  else
+    for a in select * from jsonb_array_elements(acts) loop
+      i := i + 1;
+      insert into public.actividades (id_checklist, n, equipo, equipo_actividad, detalle_realizado, hora_inicio, hora_termino, n_ot)
+      values (v_id, i, a ->> 'equipo', a ->> 'equipo_actividad', a ->> 'detalle_realizado',
+              (a ->> 'hora_inicio')::time, (a ->> 'hora_termino')::time, nullif(a ->> 'n_ot', ''));
+    end loop;
+  end if;
+
+  select c.id_checklist, c.duracion_min, c.horas_hombre, c.estado into r from public.checklists c where c.id_checklist = v_id;
+  return jsonb_build_object('folio', r.id_checklist, 'repetido', v_rep, 'duracion_min', r.duracion_min,
+                            'horas_hombre', r.horas_hombre, 'estado', r.estado);
+end $$;
+
+-- Recibir un reporte y/o guardar los N° de OT de sus actividades ({"id_actividad": "111254880", ...}).
+create or replace function public.recibir_reporte(p_id bigint, p_ots jsonb, p_recibir boolean) returns void
+language plpgsql security invoker set search_path = ''
+as $$
+declare k text; v text;
+begin
+  if coalesce(public.mi_rol(), '') <> 'programador' then
+    raise exception 'Solo el programador recibe reportes y completa las OT' using errcode = '42501';
+  end if;
+  for k, v in select * from jsonb_each_text(coalesce(p_ots, '{}'::jsonb)) loop
+    update public.actividades set n_ot = nullif(v, '')
+     where id_actividad = k::bigint and id_checklist = p_id;
+  end loop;
+  if p_recibir then
+    update public.checklists set estado = 'recibido' where id_checklist = p_id and estado = 'enviado';
+    if not found then raise exception 'El reporte cambió de estado' using errcode = 'PT409'; end if;
+  end if;
+end $$;
+
 ------------------------------------------------------------------------------------------------
 -- 4. Permisos: denegar por defecto
 ------------------------------------------------------------------------------------------------
 alter table public.checklists enable row level security;
 alter table public.perfiles  enable row level security;
+alter table public.actividades enable row level security;
+alter table public.catalogo   enable row level security;
 
 -- Se quita todo y se da solo lo necesario. Quien no inició sesión (anon) no tiene nada.
 revoke all on table public.checklists from anon, authenticated;
 revoke all on table public.perfiles  from anon, authenticated;
+revoke all on table public.actividades from anon, authenticated;
+revoke all on table public.catalogo   from anon, authenticated;
+revoke all on function public.crear_reporte(jsonb) from public, anon;
+revoke all on function public.recibir_reporte(bigint, jsonb, boolean) from public, anon;
+grant execute on function public.crear_reporte(jsonb) to authenticated;
+grant execute on function public.recibir_reporte(bigint, jsonb, boolean) to authenticated;
 revoke all on function public.mi_rol() from public, anon;
 grant usage on schema public to authenticated;
 grant execute on function public.mi_rol() to authenticated;
@@ -122,11 +319,18 @@ grant execute on function public.mi_rol() to authenticated;
 grant select on public.checklists to authenticated;
 -- Al crear, la persona no elige su autor, su estado ni las horas: los pone la base.
 grant insert (area, equipo, equipo_actividad, fecha_turno, turno, hora_inicio, hora_termino, n_ot,
-              detalle_realizado, observaciones, n_trabajadores, min_traslado, min_espera_bloqueo, cargo, id_envio)
+              detalle_realizado, observaciones, n_trabajadores, min_traslado, min_espera_bloqueo, cargo, id_envio, firma)
   on public.checklists to authenticated;
 -- Al actualizar, solo se puede tocar el estado, el N° de OT y el motivo de anulación.
 grant update (estado, n_ot, motivo_anulacion) on public.checklists to authenticated;
 grant select on public.perfiles to authenticated;
+grant select on public.actividades to authenticated;
+grant insert (id_checklist, n, equipo, equipo_actividad, detalle_realizado, hora_inicio, hora_termino, n_ot)
+  on public.actividades to authenticated;
+grant update (n_ot) on public.actividades to authenticated;
+grant select on public.catalogo to authenticated;
+grant insert (tipo, padre, nombre) on public.catalogo to authenticated;
+grant update (nombre, activo) on public.catalogo to authenticated;
 
 -- Políticas de checklists (RLS)
 drop policy if exists checklists_ver on public.checklists;
@@ -149,6 +353,37 @@ create policy checklists_supervisor_anula on public.checklists for update to aut
 
 -- Sin política de borrado: nadie puede borrar.
 
+-- Políticas de actividades (RLS): se ven si se ve su reporte.
+drop policy if exists actividades_ver on public.actividades;
+create policy actividades_ver on public.actividades for select to authenticated
+  using (exists (select 1 from public.checklists c where c.id_checklist = actividades.id_checklist));
+
+-- Se agregan solo en la misma operación que crea el reporte propio (creado_en = now() = inicio de esa
+-- transacción), nunca después: un reporte enviado no gana actividades nuevas.
+drop policy if exists actividades_crear on public.actividades;
+create policy actividades_crear on public.actividades for insert to authenticated
+  with check (public.mi_rol() in ('supervisor', 'capataz') and exists (
+    select 1 from public.checklists c
+     where c.id_checklist = actividades.id_checklist and c.creado_por = auth.uid()
+       and c.estado = 'enviado' and c.creado_en = now()));
+
+-- El programador completa la OT mientras el reporte esté enviado o recibido.
+drop policy if exists actividades_programador_ot on public.actividades;
+create policy actividades_programador_ot on public.actividades for update to authenticated
+  using (public.mi_rol() = 'programador' and exists (
+    select 1 from public.checklists c where c.id_checklist = actividades.id_checklist and c.estado in ('enviado', 'recibido')))
+  with check (public.mi_rol() = 'programador');
+
+-- Políticas del catálogo (RLS): todos los que iniciaron sesión lo leen; solo el programador lo cambia.
+drop policy if exists catalogo_ver on public.catalogo;
+create policy catalogo_ver on public.catalogo for select to authenticated using (true);
+drop policy if exists catalogo_programador_crea on public.catalogo;
+create policy catalogo_programador_crea on public.catalogo for insert to authenticated
+  with check (public.mi_rol() = 'programador');
+drop policy if exists catalogo_programador_cambia on public.catalogo;
+create policy catalogo_programador_cambia on public.catalogo for update to authenticated
+  using (public.mi_rol() = 'programador') with check (public.mi_rol() = 'programador');
+
 -- Políticas de perfiles (RLS): cada uno ve el suyo; programador y planificador ven los nombres de todos.
 drop policy if exists perfiles_ver on public.perfiles;
 create policy perfiles_ver on public.perfiles for select to authenticated
@@ -157,4 +392,39 @@ create policy perfiles_ver on public.perfiles for select to authenticated
 
 -- La clave secreta (service_role) ya no la usa la aplicación; queda solo para el administrador.
 grant usage on schema public to service_role;
-grant all on table public.checklists, public.perfiles to service_role;
+grant all on table public.checklists, public.perfiles, public.actividades, public.catalogo to service_role;
+
+------------------------------------------------------------------------------------------------
+-- 5. Datos: los checklists antiguos pasan a ser reportes de una actividad (sin perder nada)
+------------------------------------------------------------------------------------------------
+insert into public.actividades (id_checklist, n, equipo, equipo_actividad, detalle_realizado, hora_inicio, hora_termino, n_ot)
+select c.id_checklist, 1, left(c.equipo, 80), c.equipo_actividad, c.detalle_realizado, c.hora_inicio, c.hora_termino, c.n_ot
+  from public.checklists c
+ where c.equipo_actividad is not null and c.detalle_realizado is not null
+   and c.hora_inicio is not null and c.hora_termino is not null and c.hora_inicio <> c.hora_termino
+   and not exists (select 1 from public.actividades a where a.id_checklist = c.id_checklist);
+
+-- Catálogo inicial (solo si está vacío): el que tenía la app. Después lo administra el programador.
+do $$
+declare
+  a_sup bigint; a_cha bigint; a_ti bigint; a_tp bigint; e text; l text;
+begin
+  if exists (select 1 from public.catalogo) then return; end if;
+  insert into public.catalogo (tipo, nombre) values ('area', 'Superficie') returning id into a_sup;
+  insert into public.catalogo (tipo, nombre) values ('area', 'Chancado') returning id into a_cha;
+  insert into public.catalogo (tipo, nombre) values ('area', 'Transporte intermedio') returning id into a_ti;
+  insert into public.catalogo (tipo, nombre) values ('area', 'Transporte principal') returning id into a_tp;
+  foreach l in array array['L1', 'L2', 'L3'] loop
+    foreach e in array array['Chancador', 'Apron Primario', 'Correa de Finos', 'Apron Secundario', 'Correa Sacrificio', 'Correa Intermedia'] loop
+      insert into public.catalogo (tipo, padre, nombre) values ('equipo', a_cha, e || ' ' || l), ('equipo', a_ti, e || ' ' || l);
+    end loop;
+  end loop;
+  insert into public.catalogo (tipo, padre, nombre) values
+    ('equipo', a_cha, 'Correa Colectora Norte'), ('equipo', a_cha, 'Correa Reversible'),
+    ('equipo', a_ti, 'Correa Colectora Norte'), ('equipo', a_ti, 'Correa Reversible');
+  foreach e in array array['Alimentador Norte', 'Alimentador Sur', 'Correa Nivel 1', 'Correa Transferencia',
+      'Correa Principal 1', 'Correa Principal 2', 'Correa Overland', 'Alimentador 1', 'Alimentador 2',
+      'Correa Pila Mina', 'Correa Complementaria', 'Correa 442'] loop
+    insert into public.catalogo (tipo, padre, nombre) values ('equipo', a_tp, e);
+  end loop;
+end $$;
