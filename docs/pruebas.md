@@ -56,6 +56,7 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 | N° | Título | Dónde | Severidad | Estado | Issue |
 |---|---|---|---|---|---|
 | F-1 | Al volver atrás desde la impresión se podía reenviar el checklist (duplicado) | Vista previa de `dev`, Android con Chrome | Entorpece (duplica datos) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
+| F-2 | Al imprimir un checklist de 1 hoja desde el iPhone sale una 2.ª página en blanco | Dirección publicada, iPhone con Safari | Estético (sobra una hoja) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
 
 **Ficha F-1** (para copiar en el Issue):
 - **Título:** Al volver atrás desde la pantalla de impresión se puede enviar el mismo checklist otra vez.
@@ -70,6 +71,20 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 - **Estado:** cerrado y verificado.
   - **Corrección:** al enviar, el borrador se vacía; la confirmación reemplaza a la firma en el historial; el código de envío es uno por checklist.
   - **Verificación:** la prueba automática vuelve atrás tres veces después de enviar, y se repitió a mano en la dirección publicada.
+
+**Ficha F-2** (para copiar en el Issue):
+- **Título:** Al imprimir un checklist de una hoja desde el iPhone, sale una segunda página en blanco.
+- **Dónde:** dirección publicada, iPhone (iOS 18) con Safari, cuenta de supervisor, fila CA-7.
+- **Pasos:**
+  1. Enviar un checklist de 2 actividades.
+  2. Tocar «Ver documento para imprimir» y después «Imprimir o guardar PDF».
+  3. Guardar como PDF.
+- **Resultado esperado:** un PDF de 1 página («Hoja 1 de 1»). **Resultado obtenido:** un PDF de 2 páginas: la primera con el documento completo y la segunda en blanco, con la dirección y la fecha que agrega Safari.
+- **Evidencia:** el PDF guardado desde el iPhone (folio de prueba, anulado después).
+- **Estado:** cerrado y verificado.
+  - **Causa:** la hoja medía exactamente el alto de una carta (279 mm), pero Safari no respeta los márgenes que pide la página y agrega los suyos. La hoja no cabía y el resto pasaba a otra página.
+  - **Corrección:** al imprimir, la hoja usa el área útil de la página (márgenes de 10 mm) y su alto se ajusta al contenido (unos 245 mm).
+  - **Verificación:** la prueba automática imprime con los márgenes de Chrome y con márgenes tipo Safari (16 mm). Un checklist de 1 hoja da 1 página, y uno de 4 hojas da 4 páginas. Con el estilo anterior, la misma prueba daba 2 y 8.
 
 ## Resultado de la ejecución
 

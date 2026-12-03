@@ -36,7 +36,7 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 **Cómo se verificó** (antes de publicar):
 - El SQL nuevo se ejecutó **dos veces seguidas** sobre una copia de la base del Avance 8 con datos. No falló, no borró nada, y los checklists antiguos quedaron como checklists de una actividad, con la misma duración y las mismas horas hombre.
 - Las **34 pruebas de políticas del Avance 8** siguen pasando, más **15 pruebas nuevas** de la base: crear con actividades (todo o nada), envío repetido, agregar actividades a un checklist ya enviado (rechazado), OT solo del programador, catálogo solo del programador, nadie borra.
-- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **46 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
+- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **49 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
 
 ## 1. MVP del flujo principal
 
@@ -68,6 +68,9 @@ Tareas, guion y condiciones: [guion-sesiones.md](guion-sesiones.md).
 - **Qué cambiamos:** las horas pasaron a un campo de **24 horas** que no depende de la configuración del teléfono. Se puede escribir «1400», «14:00» o «9», y la app lo deja como 14:00 o 09:00. Si se escribe una hora que no existe, como 25:00, avisa.
 - **Cuándo:** lo cambiamos **antes** de la primera sesión, para que las 5 sesiones se hagan sobre la misma versión.
 - **Verificación:** 3 revisiones nuevas en la prueba automática.
+- **Segunda prueba del mismo supervisor (3-12-2026, también previa a las sesiones):** reportó una actividad con su propia cuenta y guardó el documento como PDF desde su iPhone. Salió una segunda página en blanco (falla F-2 en [pruebas.md](pruebas.md)). Se corrigió antes de la primera sesión.
+
+Como este supervisor ya conocía la app por las pruebas previas, si participa en la ronda queda declarado en su hoja de registro. Lo que haga más rápido o sin dudar se toma con cuidado en el análisis.
 
 Las hojas de registro de cada participante se agregan aquí, sin nombres, como «Participante 1» a «Participante 5».
 
