@@ -81,6 +81,18 @@ flowchart LR
 - **Alternativa descartada:** seguir con la clave secreta y revisar los permisos solo en el servidor.
 - **Consecuencias:** hay tres revisiones independientes (pantalla, servidor y base), y la clave secreta sale de la aplicación. A cambio, el SQL de políticas es más largo y cada petición hace una consulta extra para leer el rol.
 
+**ADR 5 · El checklist y sus actividades se guardan en una sola operación de la base (versión final)**
+- **Contexto:** desde la versión final, un checklist tiene varias actividades, en una tabla aparte. Si el servidor guardara primero la cabecera y después cada actividad, un corte a medio camino dejaría un checklist incompleto.
+- **Decisión:** dos funciones en la base, `crear_reporte` y `recibir_reporte`. El servidor las llama con el token de la persona, y corren con sus permisos (`security invoker`), así que las políticas RLS se siguen aplicando. Cada una es todo o nada.
+- **Alternativa descartada:** varias llamadas desde el servidor, una por tabla, o guardar las actividades como un texto JSON dentro del checklist (no se podrían validar ni proteger por separado).
+- **Consecuencias:** la lógica de guardar queda en SQL, que se prueba entrando como cada rol. Si se cambia una columna, hay que tocar la función.
+
+**ADR 6 · El catálogo vive en la base, y el checklist guarda los nombres como texto (versión final)**
+- **Contexto:** las listas de áreas y equipos estaban fijas en el código, y cambiarlas requería una nueva versión.
+- **Decisión:** tabla `catalogo` (área → equipo → sub equipo) que administra el programador desde la app. El checklist guarda el nombre elegido como texto, no un enlace al catálogo. Nada se borra: se desactiva.
+- **Alternativa descartada:** que la actividad apunte al elemento del catálogo; al renombrar o quitar un equipo cambiarían los checklists ya entregados, que son documentos firmados.
+- **Consecuencias:** un checklist siempre muestra lo que se entregó. El teléfono guarda una copia del catálogo para usarlo sin señal, y «Otro (escribir)» sigue disponible si falta algo.
+
 ## Evidencia
 
 Dirección pública: https://checklist-mantenimiento-src.vercel.app · Video: [caso exitoso y caso de error](https://drive.google.com/file/d/1fCneYLfVQAqYovRSSEhnulLa-g8c7d4w/view?usp=sharing) · Caso de error probado: con el control «Envío: Con N° de OT inválido (PoC)» el servidor rechaza el checklist, muestra el mensaje y no guarda ninguna fila.

@@ -11,6 +11,11 @@ Avance 8, Parte B: quién entra al sistema, qué puede hacer cada rol con el che
 | **Planificador** (quien supervisa) | **Ninguno** | **Todos** · revisa el avance de los trabajos | **Ninguno** · solo consulta | **Ninguno** |
 | **Administrador** (quien administra) | Fuera de la app | Fuera de la app | Fuera de la app | **Nadie borra** · crea las cuentas y asigna los roles desde Supabase. Ni él puede borrar un checklist: la base lo impide |
 
+**Versión final (mejoras previas al Avance 9):**
+- **Actividades:** siguen los permisos de su checklist. Quien crea el checklist agrega sus actividades **solo en la misma operación** en que lo crea: después, un checklist enviado no gana actividades nuevas. El N° de OT de cada actividad lo cambia solo el programador, mientras el checklist esté enviado o recibido.
+- **Catálogo de áreas, equipos y sub equipos:** todos los que iniciaron sesión lo leen (lo necesitan para llenar el checklist). Solo el **programador** agrega, renombra, quita o reactiva. Nadie lo borra: «quitar» lo desactiva.
+- **Documento para imprimir:** lo puede sacar cualquiera que pueda ver el checklist (el supervisor el suyo; el programador y el planificador, todos).
+
 En la aplicación hay **dos cuentas de prueba**, con datos ficticios: un supervisor y un programador. El planificador está definido en la base y en las políticas, pero sin cuenta de prueba. Las credenciales se envían por correo a la profesora y **no están en el repositorio**.
 
 ## Denegación por defecto
@@ -128,3 +133,47 @@ Evidencia, además del video:
 Otra prueba que hicimos sin querer: al tratar de cambiar la empresa de un perfil desde el editor SQL de Supabase con el rol `authenticated`, la base respondió «permission denied for table perfiles». Ningún usuario puede cambiarse su propio rol ni sus datos.
 
 **Video de las pruebas:** [ReporteMtto · Avance 8 · Pruebas de permisos](https://drive.google.com/file/d/1zx30zcUWArH9PtxbNA_qnzs5N7kAJwaV/view?usp=sharing) (1:49, con las dos cuentas de prueba; narración con texto a voz de Clipchamp a partir de un guion escrito por el equipo).
+
+
+## Versión final: políticas de actividades y catálogo
+
+Mismo principio que arriba: se quita todo y se da solo lo necesario. Extracto de `supabase/schema.sql`:
+
+```sql
+-- Actividades: se ven si se ve su checklist
+create policy actividades_ver on public.actividades for select to authenticated
+  using (exists (select 1 from public.checklists c where c.id_checklist = actividades.id_checklist));
+
+-- Se agregan solo en la misma operación que crea el checklist propio (creado_en = now())
+create policy actividades_crear on public.actividades for insert to authenticated
+  with check (public.mi_rol() in ('supervisor', 'capataz') and exists (
+    select 1 from public.checklists c
+     where c.id_checklist = actividades.id_checklist and c.creado_por = auth.uid()
+       and c.estado = 'enviado' and c.creado_en = now()));
+
+-- El programador completa la OT mientras el checklist esté enviado o recibido
+create policy actividades_programador_ot on public.actividades for update to authenticated
+  using (public.mi_rol() = 'programador' and exists (
+    select 1 from public.checklists c where c.id_checklist = actividades.id_checklist and c.estado in ('enviado', 'recibido')))
+  with check (public.mi_rol() = 'programador');
+
+-- Catálogo: todos lo leen; solo el programador lo cambia; nadie lo borra (trigger)
+create policy catalogo_ver on public.catalogo for select to authenticated using (true);
+create policy catalogo_programador_crea on public.catalogo for insert to authenticated with check (public.mi_rol() = 'programador');
+create policy catalogo_programador_cambia on public.catalogo for update to authenticated
+  using (public.mi_rol() = 'programador') with check (public.mi_rol() = 'programador');
+```
+
+Columnas que cada uno puede escribir: en `actividades`, al crear, solo los datos de la línea (`grant insert (...)`), y al actualizar, solo `n_ot`. En `catalogo`, al crear, `tipo`, `padre` y `nombre`; al actualizar, `nombre` y `activo`. Crear un checklist y recibirlo pasan por dos funciones de la base (`crear_reporte` y `recibir_reporte`) que corren **con los permisos de quien llama** (`security invoker`), así que las mismas políticas se aplican adentro.
+
+**Pruebas (PostgreSQL real, entrando como cada rol):** las 34 del Avance 8 siguen pasando. Además, 15 nuevas:
+- el supervisor crea un checklist con 2 actividades y la base calcula la duración total y las horas hombre;
+- el mismo envío dos veces no crea otro;
+- el programador no crea checklists;
+- un checklist sin actividades se rechaza, y una actividad con hora de inicio igual a la de término se rechaza junto con todo el checklist (todo o nada);
+- el supervisor no puede agregar actividades a un checklist ya enviado, ni cambiar la OT de una actividad suya;
+- el capataz no ve las actividades del supervisor, y el planificador las ve pero no recibe;
+- el programador recibe y guarda la OT de una actividad; recibir de nuevo da conflicto (409);
+- el supervisor no agrega al catálogo; el programador sí; la base no deja colgar un sub equipo de un área ni repetir un nombre (sin importar mayúsculas);
+- nadie borra actividades ni elementos del catálogo, y quien no inició sesión no lee el catálogo;
+- en un checklist anulado, el programador ya no cambia las OT.

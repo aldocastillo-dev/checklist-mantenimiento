@@ -40,7 +40,8 @@ async function db(ruta, opciones) {
   const cod = r.datos && r.datos.code;
   if (r.status === 401 || cod === 'PGRST301' || cod === 'PGRST303') throw new ErrorHttp(401, 'sesion_expirada', 'Tu sesión expiró. Vuelve a iniciar sesión.');
   if (r.status === 403 || cod === '42501') throw new ErrorHttp(403, 'sin_permiso', 'Tu rol no permite hacer esto.');
-  if (cod === '23514' || cod === '23502' || cod === '22P02') throw new ErrorHttp(400, 'validacion', 'La base de datos rechazó un dato que no cumple las reglas.');
+  if (['23514', '23502', '22P02', '22007', '22008', '22023'].includes(cod)) throw new ErrorHttp(400, 'validacion', 'La base de datos rechazó un dato que no cumple las reglas.');
+  if (r.status === 409 || cod === '23505' || cod === 'PT409') throw new ErrorHttp(409, 'conflicto', 'Otra persona cambió esto recién, o ya existe. Actualiza y revisa.');
   throw new ErrorServicio('La base de datos respondió con el código ' + r.status + (cod ? ' (' + cod + ')' : ''));
 }
 

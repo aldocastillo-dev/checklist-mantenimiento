@@ -113,3 +113,41 @@ Herramienta utilizada: Claude (Anthropic).
   - Corrimos una prueba automática en el navegador con dos cuentas, contra PostgreSQL y PostgREST reales (el mismo motor que usa Supabase). Pasan 41 revisiones: sin sesión, registro ajeno, acción prohibida desde la consola y directo a la base, doble clic, sin señal, sesión vencida y servicio caído.
   - Buscamos claves en el historial del repositorio y no encontramos ninguna.
 - **Prueba en la dirección publicada:** el 28-11-2026, Aldo Castillo la corrió en la vista previa de `dev` en Vercel, con la base real y las dos cuentas de prueba. Pasaron los 5 intentos de rotura (campo vacío, doble clic, texto largo, sin señal y registro inexistente), y también recibir y anular como programador. En las 4 pruebas de permisos, el supervisor no pudo ver un checklist ajeno ni recibir desde la consola (403), mientras que el programador sí pudo recibir. Capturas en `docs/img/av8/` y video enlazado en `docs/permisos.md`. Al configurar Supabase, el propio editor SQL rechazó cambiar un perfil con el rol `authenticated`, lo que confirmó que las políticas restringen de verdad.
+
+## Encargo 12: Versión final, mejoras previas a la validación (Avance 9)
+**Encargo al agente (contexto, intención, restricciones y verificación):**
+- **Contexto:** el MVP del Avance 8 registraba **una actividad por checklist**, la firma no se guardaba y el documento era solo una vista previa. Uno de nosotros trabaja como programador de mantenimiento en la empresa contratista. Con esa experiencia y con el formato oficial del mandante escribimos el diseño de la versión final (`docs/diseno-version-final.md`): reporte por área con varias actividades, documento en el formato oficial con «Hoja X de Y», horas del turno contra la meta de 9 h y catálogo editable.
+- **Intención:** dejar estas mejoras hechas **antes** de las sesiones del Avance 9, para que los participantes prueben la versión que de verdad se usaría y no descubran lo que el equipo ya sabía.
+- **Restricciones:**
+  - El formato oficial no se cambia.
+  - No se rompen los checklists ni los pendientes de la versión anterior.
+  - Se mantienen la denegación por defecto y la RLS del Avance 8.
+  - Sin librerías nuevas.
+  - Proyectos, turnos 7x7 y cumplimiento quedan fuera, para no arriesgar el flujo principal.
+  - Todo queda **declarado** como mejora previa: no se presenta como resultado de la validación.
+- **Verificación:**
+  - Ejecutar el SQL dos veces sobre una copia de la base del Avance 8 con datos.
+  - Repetir las 34 pruebas de políticas y agregar las nuevas.
+  - Prueba automática en el navegador con cuatro roles.
+  - Revisar el documento impreso en tamaño carta, con una hoja y con varias.
+
+**Registro:**
+- **Objetivo:** que el checklist digital calce con la hoja real (un área, varias actividades, una firma) y que el documento se pueda imprimir.
+- **Instrucción entregada:** el encargo de arriba, con el diseño, las instrucciones del Avance 9, el formato oficial (Excel y PDF) y el código del Avance 8.
+- **Respuesta obtenida:**
+  - Las tablas `actividades` y `catalogo`.
+  - Las funciones `crear_reporte` y `recibir_reporte` (todo o nada) y las políticas nuevas.
+  - `src/api/catalogo.js` y los cambios en `checklists.js` y `_validar.js`.
+  - En la pantalla: varias actividades, horas del turno, aviso de cruces al capataz, firma guardada, OT por actividad, catálogo del programador y el documento imprimible.
+- **Qué se aceptó y qué se corrigió:**
+  - **Bloqueo, traslado y trabajadores por actividad (corregido).** En nuestro diseño iban en cada actividad. El formato oficial tiene **un solo recuadro** de cada uno por hoja, así que quedaron en la cabecera, igual que el formato.
+  - **Agregar actividades después de enviar (corregido).** La primera política dejaba agregar actividades a un checklist propio durante 5 minutos después de crearlo, y la prueba de la base lo detectó. Ahora solo se pueden agregar en la misma operación que crea el checklist.
+  - **Cálculo de hojas (corregido).** El primer cálculo estimaba los renglones del detalle por cantidad de letras, y desperdiciaba espacio: un checklist largo salía en 6 hojas con medias tablas vacías. Ahora el navegador mide cada texto con la misma letra del documento, y el mismo checklist sale en 4 hojas llenas.
+  - **Borde rojo que no se iba (corregido).** Al corregir el sub equipo escrito a mano, el borde rojo de error quedaba puesto. Se veía en la captura de la prueba.
+  - **Aceptamos** que la meta de 9 h quede fija en esta versión y que la firma de quien recibe siga en papel.
+- **Cómo se verificó:**
+  - Ejecutamos el SQL dos veces seguidas sobre una copia de la base del Avance 8 con datos: los checklists antiguos quedaron con una actividad y las mismas horas.
+  - Pasan las 34 pruebas de políticas del Avance 8 y 15 nuevas.
+  - La prueba automática en el navegador pasa 36 revisiones.
+  - Revisamos los PDF en tamaño carta (`docs/img/vf/`).
+  - La prueba en la dirección publicada se registra antes de las sesiones.
