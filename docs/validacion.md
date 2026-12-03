@@ -68,7 +68,7 @@ Tareas, guion y condiciones: [guion-sesiones.md](guion-sesiones.md).
 - **Qué cambiamos:** las horas pasaron a un campo de **24 horas** que no depende de la configuración del teléfono. Se puede escribir «1400», «14:00» o «9», y la app lo deja como 14:00 o 09:00. Si se escribe una hora que no existe, como 25:00, avisa.
 - **Cuándo:** lo cambiamos **antes** de la primera sesión, para que las 5 sesiones se hagan sobre la misma versión.
 - **Verificación:** 3 revisiones nuevas en la prueba automática.
-- **Segunda prueba del mismo supervisor (3-12-2026, también previa a las sesiones):** reportó una actividad con su propia cuenta y guardó el documento como PDF desde su iPhone. Salió una segunda página en blanco (falla F-2 en [pruebas.md](pruebas.md)). Se corrigió antes de la primera sesión.
+- **Segunda prueba del mismo supervisor (3-12-2026, también previa a las sesiones):** reportó una actividad con su propia cuenta y guardó el documento como PDF desde su iPhone. Salió una segunda página en blanco (falla F-2 en [pruebas.md](pruebas.md)). Al corregirla, una nueva prueba desde el iPhone mostró que el final de la hoja pasaba a otra página (falla F-3), porque Safari tiene un área de impresión más chica. Las dos se corrigieron antes de la primera sesión.
 
 Como este supervisor ya conocía la app por las pruebas previas, si participa en la ronda queda declarado en su hoja de registro. Lo que haga más rápido o sin dudar se toma con cuidado en el análisis.
 
