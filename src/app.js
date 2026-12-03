@@ -253,6 +253,16 @@
     var d = new Date();
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
+  // Horas siempre en formato de 24 horas, sin depender de si el teléfono usa AM/PM.
+  var HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
+  // «1400», «14.00», «14 00» o «8:30» → «14:00» / «08:30». Si no se entiende, se devuelve tal cual (y la validación avisa).
+  function normalizarHora(v) {
+    var t = String(v || '').trim();
+    if (!t) return '';
+    var m = /^(\d{1,2})\s*[:.,h ]\s*(\d{2})$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t.replace(/\s/g, ''));
+    if (!m) return /^\d{1,2}$/.test(t) ? String(t).padStart(2, '0') + ':00' : t;
+    return String(m[1]).padStart(2, '0') + ':' + m[2];
+  }
   function aMin(hhmm) { var p = hhmm.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
   function duracion(ini, fin) { return (aMin(fin) - aMin(ini) + 1440) % 1440; }
   function esEntero(v) { return /^\d+$/.test(String(v).trim()); }
@@ -599,12 +609,13 @@
         '<p class="ayuda" id="ayuda-det">Puedes pegar el reporte que ya tienes escrito en las notas de tu teléfono.</p>' + campoErr('detalle') + '</div>' +
 
       '<div class="campo"><label for="inicio">Hora inicio *</label>' +
-        '<div class="fila"><input type="time" id="inicio" aria-describedby="err-inicio" value="' + esc(a.inicio) + '">' +
+        '<div class="fila"><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="hora" id="inicio" placeholder="HH:MM" aria-describedby="ayuda-hora err-inicio" value="' + esc(a.inicio) + '">' +
         '<button type="button" class="btn-sec" data-ahora="inicio">Ahora</button></div>' + campoErr('inicio') + '</div>' +
 
       '<div class="campo"><label for="termino">Hora término *</label>' +
-        '<div class="fila"><input type="time" id="termino" aria-describedby="err-termino" value="' + esc(a.termino) + '">' +
-        '<button type="button" class="btn-sec" data-ahora="termino">Ahora</button></div>' + campoErr('termino') + '</div>' +
+        '<div class="fila"><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="hora" id="termino" placeholder="HH:MM" aria-describedby="ayuda-hora err-termino" value="' + esc(a.termino) + '">' +
+        '<button type="button" class="btn-sec" data-ahora="termino">Ahora</button></div>' + campoErr('termino') +
+        '<p class="ayuda" id="ayuda-hora">Horas de 0 a 23, por ejemplo 14:00 o 22:40. Puedes escribir solo los números: 1400.</p></div>' +
 
       '<div class="campo"><label for="n_ot">N° OT SAP <span class="opc">(opcional)</span></label>' +
         '<input type="text" inputmode="numeric" id="n_ot" aria-describedby="ayuda-ot err-n_ot" placeholder="Ej: 111254880" value="' + esc(a.n_ot) + '">' +
@@ -664,8 +675,8 @@
       if (selSub) { a.sub = selSub.value; a.subOtro = $('#subOtro').value; }
       else { a.sub = '__otro'; a.subOtro = $('#subOtro').value; }
       a.detalle = $('#detalle').value;
-      a.inicio = $('#inicio').value;
-      a.termino = $('#termino').value;
+      a.inicio = normalizarHora($('#inicio').value);
+      a.termino = normalizarHora($('#termino').value);
       a.n_ot = $('#n_ot').value.trim();
     }
     function redibujar(foco) { vistaP1(); reengancharIr(); if (foco && document.getElementById(foco)) document.getElementById(foco).focus(); }
@@ -689,6 +700,13 @@
     if (selSub) selSub.addEventListener('change', function () {
       guardar(); $('#wrap-subOtro').hidden = (a.sub !== '__otro');
       if (a.sub === '__otro') $('#subOtro').focus();
+    });
+    $$('input.hora').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var d2 = inp.value.replace(/\D/g, '').slice(0, 4);
+        if (d2.length >= 3) inp.value = d2.slice(0, d2.length - 2) + ':' + d2.slice(-2);   // 1400 → 14:00 al escribir
+      });
+      inp.addEventListener('blur', function () { inp.value = normalizarHora(inp.value); guardar(); });
     });
     $$('[data-ahora]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -793,7 +811,9 @@
     if (!sub) errs.sub = a.sub === '' ? 'Elige el sub equipo de la lista, o «Otro (escribir)» si no aparece.' : 'Escribe el equipo de la actividad, por ejemplo «Polea de cola».';
     if (!a.detalle.trim()) errs.detalle = 'Escribe lo que se hizo en la actividad, o pega tu reporte.';
     if (!a.inicio) errs.inicio = 'Toca «Ahora» o escribe la hora de inicio, por ejemplo 20:15.';
+    else if (!HORA_OK.test(a.inicio)) errs.inicio = 'La hora va en formato de 24 horas, de 00:00 a 23:59. Por ejemplo 14:00.';
     if (!a.termino) errs.termino = 'Toca «Ahora» o escribe la hora de término, por ejemplo 22:40.';
+    else if (!HORA_OK.test(a.termino)) errs.termino = 'La hora va en formato de 24 horas, de 00:00 a 23:59. Por ejemplo 14:00.';
     else if (a.inicio && a.inicio === a.termino) errs.termino = 'La hora de término no puede ser igual a la de inicio. Corrígela.';
     if (a.n_ot && !/^\d{9}$/.test(a.n_ot)) errs.n_ot = 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo o déjalo vacío.';
     return errs;
@@ -915,7 +935,7 @@
     cv.width = w * ratio; cv.height = h * ratio;
     var ctx = cv.getContext('2d');
     ctx.scale(ratio, ratio);
-    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1A1A1A';
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1537A0';   // tinta azul, como un lápiz pasta
     var dibujando = false;
     function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     cv.addEventListener('pointerdown', function (e) {
@@ -937,11 +957,23 @@
       $('#firma-wrap').setAttribute('data-error', msg ? 'true' : 'false');
     }
     // La firma se guarda como imagen PNG pequeña (unos 400 px de ancho) para que pese poco.
+    // Se recorta al trazo (sin el espacio vacío del recuadro), así la firma sale grande en el documento.
     function firmaPng() {
       var ancho = 400, alto = Math.round(400 * h / w);
       var c2 = document.createElement('canvas'); c2.width = ancho; c2.height = alto;
-      c2.getContext('2d').drawImage(cv, 0, 0, ancho, alto);
-      return c2.toDataURL('image/png');
+      var x2 = c2.getContext('2d');
+      x2.drawImage(cv, 0, 0, ancho, alto);
+      var px = x2.getImageData(0, 0, ancho, alto).data, x0 = ancho, y0 = alto, x1 = -1, y1 = -1;
+      for (var y = 0; y < alto; y++) {
+        for (var x = 0; x < ancho; x++) {
+          if (px[(y * ancho + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+      }
+      if (x1 < 0) return c2.toDataURL('image/png');
+      var m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(ancho - 1, x1 + m); y1 = Math.min(alto - 1, y1 + m);
+      var c3 = document.createElement('canvas'); c3.width = x1 - x0 + 1; c3.height = y1 - y0 + 1;
+      c3.getContext('2d').drawImage(c2, x0, y0, c3.width, c3.height, 0, 0, c3.width, c3.height);
+      return c3.toDataURL('image/png');
     }
 
     $('#enviar').addEventListener('click', function () {
