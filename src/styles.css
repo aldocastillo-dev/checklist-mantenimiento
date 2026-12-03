@@ -375,6 +375,9 @@ body.con-doc { overflow: hidden; }
      en carta) y no se puede cambiar desde la página, así que la hoja se imprime al 88 %. */
   @supports (-webkit-touch-callout: none) {
     .hoja { width: 206mm !important; zoom: 0.88; }   /* 206 mm al 88 % = 181 mm: cabe en carta y en A4 */
+    /* Al achicar, Safari borra las líneas de menos de 1 px: se engrosan para que queden de al menos 1 px al 88 % */
+    .d-tabla td { border-width: .4mm; }
+    .d-caja, .d-obs, .d-ind { border-width: .4mm; }
   }
 }
 /* Líneas vacías de la tabla: sin relleno ni renglón, para que midan lo mismo en todos los navegadores (Safari les
