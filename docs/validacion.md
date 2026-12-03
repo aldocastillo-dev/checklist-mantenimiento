@@ -32,7 +32,7 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 **Cómo se verificó** (antes de publicar):
 - El SQL nuevo se ejecutó **dos veces seguidas** sobre una copia de la base del Avance 8 con datos. No falló, no borró nada, y los checklists antiguos quedaron como checklists de una actividad, con la misma duración y las mismas horas hombre.
 - Las **34 pruebas de políticas del Avance 8** siguen pasando, más **15 pruebas nuevas** de la base: crear con actividades (todo o nada), envío repetido, agregar actividades a un checklist ya enviado (rechazado), OT solo del programador, catálogo solo del programador, nadie borra.
-- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **36 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
+- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **41 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
 
 ## 1. MVP del flujo principal
 

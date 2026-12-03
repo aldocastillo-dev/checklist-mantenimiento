@@ -58,6 +58,8 @@ Detalle: [mejoras previas a la validación](docs/validacion.md) (versión final)
 
 **Qué flujo demuestra:**
 1. **Caso exitoso:** entrar como supervisor, elegir el área, completar una actividad y tocar «+ Añadir otra actividad en esta área» para agregar otra. Seguir a la pantalla 2 (horas), firmar y tocar «Guardar y enviar». Aparece «Checklist enviado» con su folio y «Ver documento para imprimir». La cabecera queda en la tabla `checklists` y cada actividad en `actividades` (**Table Editor**).
+Los casos 2 y 4 usan los **controles de simulación**, que desde la versión final solo aparecen si la dirección lleva `?pruebas`, por ejemplo `https://checklist-mantenimiento-src.vercel.app/?pruebas#/login`. Sin eso no se ven, para que no confundan a quien usa la app.
+
 2. **Caso de error del servidor:** en los controles negros de arriba, elegir **Envío: Con N° de OT inválido (PoC)** y enviar. El servidor responde con el error del N° de OT, no guarda nada y la pantalla conserva lo escrito.
 3. **Recibir y anular:** entrar como programador, abrir un checklist de la «Bandeja», completar el N° de OT de cada actividad y tocar «Marcar como recibido». También puede anularlo con un motivo: queda anulado, pero no se borra. En «Catálogo» agrega o quita equipos y sub equipos.
 4. **Sin señal:** con **Señal: Sin señal**, enviar un checklist. Queda guardado en el teléfono y se envía al volver la señal o al volver a entrar con la misma cuenta.

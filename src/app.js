@@ -208,7 +208,8 @@
       area: '', areaOtra: '', fecha: hoy(), turno: turnoAhora(),
       acts: [nuevaAct()], abierta: 0,
       obs: '', n_trabajadores: 3, min_traslado: '0', min_espera_bloqueo: '0',
-      p1Ok: false, p2Ok: false
+      p1Ok: false, p2Ok: false,
+      idEnvio: nuevoIdEnvio()   // uno por checklist: si el mismo se envía dos veces, el servidor guarda uno solo
     };
   }
   S.draft = nuevoBorrador();
@@ -956,9 +957,15 @@
         obs: d.obs.trim(), fecha: d.fecha, turno: d.turno,
         traslado: parseInt(d.min_traslado, 10), espera: parseInt(d.min_espera_bloqueo, 10),
         trab: d.n_trabajadores, hh: hhBorrador(d), cargo: U().cargo, estado: 'pendiente',
-        idEnvio: nuevoIdEnvio(), firma: firmaPng()
+        idEnvio: d.idEnvio || nuevoIdEnvio(), firma: firmaPng()
       };
-      function terminar() { S.last = reg; S.enviando = false; S.mios.estado = 'nada'; go('p4'); }
+      // Al terminar, el borrador se vacía y la confirmación reemplaza a la firma en el historial: si se vuelve
+      // atrás (por ejemplo, desde la pantalla de impresión), no se llega a la firma y no se puede enviar de nuevo.
+      function terminar() {
+        S.last = reg; S.enviando = false; S.mios.estado = 'nada';
+        S.draft = nuevoBorrador(); S.firmado = false;
+        location.replace('#/p4');
+      }
 
       if (!S.senal) {            // sin señal: el teléfono ni siquiera intenta enviar
         setTimeout(function () { agregarPendiente(reg); terminar(); }, 1200);
@@ -1682,6 +1689,14 @@
   // Si el teléfono vuelve a tener conexión, se reintenta solo.
   window.addEventListener('online', function () { if (S.senal && S.pendientes.length) reenviarPendientes(); });
 
+  // Los controles de simulación solo aparecen con «?pruebas» en la dirección (por ejemplo …vercel.app/?pruebas#/login).
+  // En el uso normal y en las sesiones con usuarios no se ven: la falta de señal real se detecta sola (el envío falla
+  // y queda pendiente en el teléfono) y no hay un botón que altere el envío.
+  if (!/[?&]pruebas\b/.test(location.search)) {
+    ctl('protobar').hidden = true;
+    ctl('ctl-senal').value = 'con';
+    ctl('ctl-poc').value = 'normal';
+  }
   // Al recargar, el navegador puede recordar lo elegido en los controles (por ejemplo «Sin señal»).
   // La app parte de lo que muestran, para que la pantalla y el comportamiento digan lo mismo.
   S.senal = ctl('ctl-senal').value !== 'sin';
