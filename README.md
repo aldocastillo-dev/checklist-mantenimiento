@@ -28,12 +28,13 @@ Supervisores de turno de mantenimiento mecánico (usuarios principales) y progra
 **Dirección pública:** https://checklist-mantenimiento-src.vercel.app · Se entra con una cuenta. Las cuentas de prueba (un supervisor y un programador, con datos ficticios) se enviaron por correo a la profesora: no están en el repositorio.
 
 **Qué hace hoy:**
-- El **supervisor o capataz** inicia sesión, completa el checklist de una actividad, firma y lo envía. El servidor valida los datos, los guarda en Supabase y responde con un **folio**. En «Mis checklists» ve el estado de los suyos y puede anular uno propio mientras no esté recibido.
-- El **programador** ve en su «Bandeja» todos los checklists, los marca como **recibidos**, completa o corrige el N° de OT y puede anular cualquiera con motivo.
+- El **supervisor o capataz** inicia sesión y completa el checklist de un área con **una o varias actividades** (cada una con su equipo, sub equipo, detalle, horario y N° de OT). Mientras reporta, ve sus **horas del turno contra la meta de 9 h**. Firma y lo envía. El servidor valida los datos, los guarda en Supabase y responde con un **folio**. En «Mis checklists» ve el estado de los suyos y puede anular uno propio mientras no esté recibido.
+- El **programador** ve en su «Bandeja» todos los checklists, los marca como **recibidos**, completa o corrige el N° de OT **de cada actividad** y puede anular cualquiera con motivo. También administra el **catálogo de áreas, equipos y sub equipos**.
+- Cualquiera de ellos saca el **documento en el formato oficial** (tamaño carta, «Hoja X de Y», con la firma), para imprimirlo o guardarlo como PDF.
 - Nada se borra: la baja es lógica.
 - Sin sesión no se ve nada, y cada rol solo puede hacer lo suyo: lo revisan el servidor y la base de datos.
 
-Detalle: [robustecimiento](docs/robustecimiento.md) y [permisos](docs/permisos.md) (Avance 8), [arquitectura](docs/arquitectura.md) (Avance 7).
+Detalle: [mejoras previas a la validación](docs/validacion.md) (versión final), [robustecimiento](docs/robustecimiento.md) y [permisos](docs/permisos.md) (Avance 8), [arquitectura](docs/arquitectura.md) (Avance 7).
 
 **Videos:** Avance 7, flujo con caso exitoso y de error: [ver en Google Drive](https://drive.google.com/file/d/1fCneYLfVQAqYovRSSEhnulLa-g8c7d4w/view?usp=sharing) · Avance 8, pruebas de rotura con dos cuentas: [ver en Google Drive](https://drive.google.com/file/d/1zx30zcUWArH9PtxbNA_qnzs5N7kAJwaV/view?usp=sharing) (narración con texto a voz de Clipchamp, a partir de un guion escrito por el equipo)
 
@@ -41,7 +42,7 @@ Detalle: [robustecimiento](docs/robustecimiento.md) y [permisos](docs/permisos.m
 
 **Cómo levantarlo desde cero:**
 1. Descargar el repositorio (o clonarlo) y abrir una terminal en su carpeta.
-2. En Supabase, crear un proyecto nuevo. En **SQL Editor → New query**, pegar **todo** el contenido de `supabase/schema.sql` y tocar **Run**. Crea las tablas `checklists` y `perfiles`, las reglas y las políticas de acceso (RLS). Se puede ejecutar más de una vez.
+2. En Supabase, crear un proyecto nuevo. En **SQL Editor → New query**, pegar **todo** el contenido de `supabase/schema.sql` y tocar **Run**. Crea las tablas `checklists`, `actividades`, `catalogo` y `perfiles`, las reglas y las políticas de acceso (RLS), y carga un catálogo inicial. Se puede ejecutar más de una vez: sobre una base anterior, convierte cada checklist antiguo en uno de una actividad, sin borrar nada.
 3. Crear las cuentas: **Authentication → Users → Add user → Create new user**, con correo y contraseña, y marcar **Auto Confirm User**. Usar datos ficticios.
 4. Darle un rol a cada cuenta. En **SQL Editor**, por cada cuenta, con su correo, nombre y rol (`supervisor`, `capataz`, `programador` o `planificador`):
    ```sql
@@ -56,9 +57,11 @@ Detalle: [robustecimiento](docs/robustecimiento.md) y [permisos](docs/permisos.m
 **Variables de entorno** (solo los nombres; los valores van en `.env`, que está excluido por `.gitignore`): `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`.
 
 **Qué flujo demuestra:**
-1. **Caso exitoso:** entrar como supervisor, completar las pantallas 1 y 2, firmar y tocar «Guardar y enviar». Aparece «Checklist enviado» con su folio, y la fila queda en la tabla `checklists` de Supabase (**Table Editor**).
+1. **Caso exitoso:** entrar como supervisor, elegir el área, completar una actividad y tocar «+ Añadir otra actividad en esta área» para agregar otra. Seguir a la pantalla 2 (horas), firmar y tocar «Guardar y enviar». Aparece «Checklist enviado» con su folio y «Ver documento para imprimir». La cabecera queda en la tabla `checklists` y cada actividad en `actividades` (**Table Editor**).
+Los casos 2 y 4 usan los **controles de simulación**, que desde la versión final solo aparecen si la dirección lleva `?pruebas`, por ejemplo `https://checklist-mantenimiento-src.vercel.app/?pruebas#/login`. Sin eso no se ven, para que no confundan a quien usa la app.
+
 2. **Caso de error del servidor:** en los controles negros de arriba, elegir **Envío: Con N° de OT inválido (PoC)** y enviar. El servidor responde con el error del N° de OT, no guarda nada y la pantalla conserva lo escrito.
-3. **Recibir y anular:** entrar como programador, abrir un checklist de la «Bandeja» y tocar «Marcar como recibido». También puede anularlo con un motivo: queda anulado, pero no se borra.
+3. **Recibir y anular:** entrar como programador, abrir un checklist de la «Bandeja», completar el N° de OT de cada actividad y tocar «Marcar como recibido». También puede anularlo con un motivo: queda anulado, pero no se borra. En «Catálogo» agrega o quita equipos y sub equipos.
 4. **Sin señal:** con **Señal: Sin señal**, enviar un checklist. Queda guardado en el teléfono y se envía al volver la señal o al volver a entrar con la misma cuenta.
 5. **Permisos:** las 4 pruebas de rotura (sin sesión, registro ajeno, acción no permitida y claves en el repositorio) están en [docs/permisos.md](docs/permisos.md).
 
@@ -67,19 +70,20 @@ También se puede probar el servidor sin pantalla (con el servidor local en marc
 curl -i http://localhost:3000/api/checklists
 ```
 
-**Publicar en Vercel:** importar el repositorio con **Root Directory** `src`, agregar las dos variables en **Settings → Environment Variables** y desplegar. Vercel sirve la carpeta `src/` y convierte `src/api/checklists.js` y `src/api/sesion.js` en las funciones `/api/checklists` y `/api/sesion`. La dirección debe quedar sin protección de despliegue (**Settings → Deployment Protection**).
+**Publicar en Vercel:** importar el repositorio con **Root Directory** `src`, agregar las dos variables en **Settings → Environment Variables** y desplegar. Vercel sirve la carpeta `src/` y convierte `src/api/checklists.js`, `src/api/sesion.js` y `src/api/catalogo.js` en las funciones `/api/checklists`, `/api/sesion` y `/api/catalogo`. La dirección debe quedar sin protección de despliegue (**Settings → Deployment Protection**).
 
 **Limitaciones conocidas** (decididas, no olvidadas):
-- La firma se dibuja, pero todavía no se guarda en la base.
 - Los checklists sin señal se guardan en el navegador del teléfono (`localStorage`), separados por cuenta. Si se borran los datos del navegador antes de recuperar señal, se pierden. Una cola de envío completa (IndexedDB y reintentos programados) queda para más adelante.
 - La aplicación necesita haberse abierto con señal al menos una vez; todavía no abre sin conexión desde cero.
-- El documento del programador es una vista previa en pantalla, no un PDF.
+- El documento se arma en el navegador y se imprime o guarda como PDF con la función de impresión del teléfono o el computador; la app no genera el archivo PDF por su cuenta.
+- La meta de horas es fija (9 h por turno, la de la empresa contratista), y la fecha y el turno se proponen según la hora del teléfono. Los proyectos con meta propia, los grupos de turno 7x7 y la pantalla de cumplimiento quedan para la próxima versión ([diseño](docs/diseno-version-final.md)).
+- La firma de quien recibe sigue siendo en papel, sobre el documento impreso.
 - Las cuentas las crea el administrador en Supabase: la app no tiene registro ni recuperación de contraseña.
 
 ---
 
 ## En qué estado está
-Aplicación web publicada con inicio de sesión por roles. El checklist se crea, se consulta, se recibe y se anula (baja lógica), con validación en tres capas y permisos revisados en el servidor y en la base de datos.
+Aplicación web publicada con inicio de sesión por roles. El checklist (un área con una o varias actividades, firmado) se crea, se consulta, se recibe, se anula (baja lógica) y se imprime en el formato oficial, con validación en tres capas y permisos revisados en el servidor y en la base de datos.
 | Entregable | Estado |
 |---|---|
 | Avance 1: propuesta de valor, alcance y usuarios | Entregado (`docs/unidad1/`) |
@@ -89,8 +93,10 @@ Aplicación web publicada con inicio de sesión por roles. El checklist se crea,
 | Avance 5: prototipo navegable y análisis ético | Entregado (`docs/prototipo.md`, `docs/etica.md`) |
 | Avance 6: diseño de prueba de usuarios | Entregado (`docs/prueba-usuarios.md`, `docs/pauta-validacion.md`) |
 | Avance 7: arquitectura y prueba de concepto | Entregado (`docs/arquitectura.md`, `src/api/`) |
-| Avance 8: robustecimiento, seguridad y permisos | En revisión (`docs/robustecimiento.md`, `docs/permisos.md`) |
-| Firma guardada, PDF oficial y cola de envío completa | Por iniciar |
+| Avance 8: robustecimiento, seguridad y permisos | Entregado (`docs/robustecimiento.md`, `docs/permisos.md`) |
+| Versión final, mejoras previas a la validación: varias actividades, firma guardada, documento oficial, horas del turno y catálogo | Hecho (`docs/validacion.md`, sección 0) |
+| Avance 9: validación con usuarios y mejoras priorizadas | En curso (`docs/validacion.md`) |
+| Proyectos, grupos de turno, cumplimiento y cola de envío completa | Próxima versión (`docs/diseno-version-final.md`) |
 
 ### Contexto y problemática detectada
 * **Retraso en la entrega:** Por horario, la entrega debe hacerse a las 20:00 (turno día) y 08:00 (turno noche). Cuando el turno de noche no alcanza, la información se recibe 24 horas después debido a la transcripción manual y los traslados en mina.
@@ -125,3 +131,6 @@ Diagrama de componentes, tabla de piezas y camino delgado de la prueba de concep
 
 ## Robustecimiento y permisos
 Operaciones, reglas de validación, estados de la pantalla y pruebas de robustez: [docs/robustecimiento.md](docs/robustecimiento.md). Matriz de roles, políticas RLS y pruebas de rotura: [docs/permisos.md](docs/permisos.md).
+
+## Versión final y validación
+Mejoras hechas antes de la validación, declaradas con su origen (no salieron de las sesiones): [docs/validacion.md](docs/validacion.md), sección 0. Diseño completo, incluido lo que queda para la próxima versión: [docs/diseno-version-final.md](docs/diseno-version-final.md).

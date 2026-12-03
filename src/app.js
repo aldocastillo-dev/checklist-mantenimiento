@@ -1,52 +1,53 @@
 /* ReporteMtto
    Espejo digital del «Check list entrega trabajos de mantenimiento» autorizado por el mandante:
    cada recuadro de la hoja física tiene su equivalente en la pantalla.
-   Avance 8: inicio de sesión con roles, lista de checklists, recibir, editar el N° de OT y anular (baja lógica).
+   Versión final (mejoras previas al Avance 9): un checklist es un área con varias actividades, la firma se guarda,
+   el documento se imprime o descarga en el formato oficial («Hoja X de Y»), se muestran las horas del turno contra
+   la meta, y el programador administra el catálogo de áreas, equipos y sub equipos.
    La pantalla solo acompaña: los permisos los deciden el servidor (src/api/) y la base de datos (RLS).
-   Ver docs/robustecimiento.md y docs/permisos.md. */
+   Ver docs/robustecimiento.md, docs/permisos.md y docs/validacion.md. */
 (function () {
   'use strict';
 
-  /* ---------- Catálogos reales (entregados por el equipo) ---------- */
-  /* ---------- Catálogos reales (entregados por el equipo) ---------- */
+  /* ---------- Catálogo de respaldo ----------
+     El catálogo real lo administra el programador y se descarga del servidor (y se guarda en el teléfono para
+     usarlo sin señal). Esta lista solo se usa si el teléfono nunca pudo descargarlo. */
   var BASES_3_LINEAS = ['Chancador', 'Apron Primario', 'Correa de Finos', 'Apron Secundario', 'Correa Sacrificio', 'Correa Intermedia'];
   var EQ_CHANCADO = [];
   ['L1', 'L2', 'L3'].forEach(function (l) {
     BASES_3_LINEAS.forEach(function (b) { EQ_CHANCADO.push(b + ' ' + l); });
   });
   EQ_CHANCADO.push('Correa Colectora Norte', 'Correa Reversible');
-
-  var EQ_TRANSPORTE_PRINCIPAL = [
-    'Alimentador Norte', 'Alimentador Sur', 'Correa Nivel 1', 'Correa Transferencia',
-    'Correa Principal 1', 'Correa Principal 2', 'Correa Overland', 'Alimentador 1',
-    'Alimentador 2', 'Correa Pila Mina', 'Correa Complementaria', 'Correa 442'
-  ];
-
-  var AREAS = ['Superficie', 'Chancado', 'Transporte intermedio', 'Transporte principal'];
-  // Superficie no tiene lista de equipos todavía: se escribe a mano.
-  // La lista de Chancado y Transporte intermedio es la misma hasta definir qué equipo va en cada área.
-  var EQUIPOS = {
+  var CAT_RESPALDO = {
     'Superficie': [],
     'Chancado': EQ_CHANCADO,
     'Transporte intermedio': EQ_CHANCADO,
-    'Transporte principal': EQ_TRANSPORTE_PRINCIPAL
+    'Transporte principal': ['Alimentador Norte', 'Alimentador Sur', 'Correa Nivel 1', 'Correa Transferencia',
+      'Correa Principal 1', 'Correa Principal 2', 'Correa Overland', 'Alimentador 1', 'Alimentador 2',
+      'Correa Pila Mina', 'Correa Complementaria', 'Correa 442']
   };
 
   var CLAVE_SES = 'reportemtto.sesion';         // sesión iniciada en este navegador
   var CLAVE_PEND = 'reportemtto.pendientes';    // + id del usuario: pendientes de cada cuenta por separado
+  var CLAVE_CAT = 'reportemtto.catalogo';       // última copia del catálogo, para usarlo sin señal
   var ESTADOS = { pendiente: 'Pendiente de envío', enviado: 'Enviado', recibido: 'Recibido ✓', anulado: 'Anulado' };
+  var META_MIN = 9 * 60;    // meta de horas por turno en Sigma: 12 h de turno − 2 h de traslado − 1 h de colación
+  var MAX_ACT = 20;         // actividades por checklist (igual que el servidor)
 
   var S = {
     sesion: leerSesion(),
     senal: true,
-    draft: nuevoBorrador(),
+    draft: null,
     firmado: false,
     pendientes: [],
     last: null,
     siguienteId: 1,
     lista: { estado: 'cargando', datos: [], status: 0, mensaje: '' },
-    filtroEstado: 'todos', filtroTurno: 'todos', filtroEquipo: 'todos',
+    mios: { estado: 'nada', datos: [] },           // mis checklists, para las horas del turno y los cruces
+    filtroEstado: 'todos', filtroTurno: 'todos', filtroArea: 'todos',
     detalle: { estado: 'cargando', dato: null, status: 0, mensaje: '' },
+    catalogo: leerCatalogo(),
+    cat: { estado: 'nada', mensaje: '', verQuitados: false },
     ocupado: false,
     enviando: false,
     reenviando: false,
@@ -68,6 +69,7 @@
   }
   function U() { return (S.sesion && S.sesion.usuario) || { nombre: '', cargo: '', empresa: '', rol: '' }; }
   function esSupervisor() { return U().rol === 'supervisor' || U().rol === 'capataz'; }
+  function esProgramador() { return U().rol === 'programador'; }
   function inicio() { return esSupervisor() ? 'p1' : 'lista'; }
 
   // Llama al servidor con el token de la sesión. Si el token venció, intenta renovarlo una vez.
@@ -96,12 +98,62 @@
   function irALogin(mensaje) {
     guardarSesion(null);
     S.pendientes = [];
+    S.mios = { estado: 'nada', datos: [] };
     S.avisoLogin = mensaje || '';
     go('login');
   }
   function mensajeDe(r, porDefecto) {
     if (r.status === 0 || r.status >= 500) return (r.datos && r.datos.mensaje) || 'No pudimos conectar con el sistema. No es un error tuyo: reintenta en un momento.';
     return (r.datos && r.datos.mensaje) || porDefecto;
+  }
+
+  /* ---------- Catálogo (áreas → equipos → sub equipos) ---------- */
+  function leerCatalogo() {
+    try {
+      var v = JSON.parse(localStorage.getItem(CLAVE_CAT) || 'null');
+      return Array.isArray(v) ? v : null;
+    } catch (e) { return null; }
+  }
+  function guardarCatalogo(filas) {
+    S.catalogo = filas;
+    try { localStorage.setItem(CLAVE_CAT, JSON.stringify(filas)); } catch (e) { /* queda en memoria */ }
+  }
+  // Si el catálogo llega cuando la persona aún no empieza a escribir, se actualizan las listas de P1.
+  function refrescarP1SiVacio(bien) {
+    if (bien && ruta() === 'p1' && !S.draft.area && document.activeElement && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+      vistaP1(); reengancharIr();
+    }
+  }
+  function cargarCatalogo() {
+    if (!S.sesion || !S.senal) return Promise.resolve(false);
+    return pedir('GET', '/api/catalogo').then(function (r) {
+      if (r.ok && Array.isArray(r.datos.catalogo)) { guardarCatalogo(r.datos.catalogo); return true; }
+      return false;
+    });
+  }
+  function porNombre(a, b) { return a.nombre.localeCompare(b.nombre, 'es', { numeric: true }); }
+  function hijos(padre, tipo, conQuitados) {
+    return (S.catalogo || []).filter(function (c) {
+      return c.tipo === tipo && (c.padre || null) === (padre || null) && (conQuitados || c.activo);
+    }).sort(porNombre);
+  }
+  function itemPorNombre(padre, tipo, nombre) {
+    return (S.catalogo || []).filter(function (c) { return c.tipo === tipo && (c.padre || null) === (padre || null) && c.nombre === nombre; })[0] || null;
+  }
+  function areasCat() {
+    if (!S.catalogo) return Object.keys(CAT_RESPALDO);
+    return hijos(null, 'area').map(function (c) { return c.nombre; });
+  }
+  function equiposCat(area) {
+    if (!S.catalogo) return CAT_RESPALDO[area] || [];
+    var a = itemPorNombre(null, 'area', area);
+    return a ? hijos(a.id, 'equipo').map(function (c) { return c.nombre; }) : [];
+  }
+  function subsCat(area, equipo) {
+    if (!S.catalogo) return [];
+    var a = itemPorNombre(null, 'area', area);
+    var e = a && itemPorNombre(a.id, 'equipo', equipo);
+    return e ? hijos(e.id, 'sub').map(function (c) { return c.nombre; }) : [];
   }
 
   /* ---------- Pendientes guardados en el teléfono ----------
@@ -131,24 +183,36 @@
     for (var i = 0; i < t.length; i++) { var k = t.charCodeAt(i); h1 = (h1 * 33) ^ k; h2 = (h2 * 31) ^ k; }
     return 'p-' + (h1 >>> 0).toString(36) + '-' + (h2 >>> 0).toString(36);
   }
+  // Un pendiente guardado por la versión anterior (una sola actividad) se lee como un checklist de una actividad.
+  function normalizarReg(c) {
+    if (!c.acts) {
+      c.acts = [{ equipo: c.equipo || '', sub: c.equipoAct || '', detalle: c.detalle || '', inicio: c.inicio || '', termino: c.termino || '', n_ot: c.n_ot || '' }];
+    }
+    return c;
+  }
   function cargarPendientes() {
     S.pendientes = leerPendientes();
     S.pendientes.forEach(function (c) {
       if (c.id >= S.siguienteId) S.siguienteId = c.id + 1;
       if (!c.idEnvio) c.idEnvio = idDesdeDatos(c);
+      normalizarReg(c);
     });
     guardarPendientes();
   }
 
+  function nuevaAct(desde) {
+    return { equipo: '', equipoOtro: '', sub: '', subOtro: '', detalle: '', inicio: desde || '', termino: '', n_ot: '' };
+  }
   function nuevoBorrador() {
     return {
-      area: '', areaOtra: '', equipo: '', equipoOtro: '', equipoAct: '',
-      inicio: '', termino: '', n_ot: '',
-      detalle: '', obs: '',
-      n_trabajadores: 3, min_traslado: '0', min_espera_bloqueo: '0', fecha: hoy(), turno: turnoAhora(),
-      p1Ok: false, p2Ok: false
+      area: '', areaOtra: '', fecha: hoy(), turno: turnoAhora(),
+      acts: [nuevaAct()], abierta: 0,
+      obs: '', n_trabajadores: 3, min_traslado: '0', min_espera_bloqueo: '0',
+      p1Ok: false, p2Ok: false,
+      idEnvio: nuevoIdEnvio()   // uno por checklist: si el mismo se envía dos veces, el servidor guarda uno solo
     };
   }
+  S.draft = nuevoBorrador();
 
   /* ---------- utilidades ---------- */
   var app = document.getElementById('app');
@@ -156,7 +220,7 @@
   var toastTimer = null;
 
   function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
+    return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
@@ -179,6 +243,12 @@
     var h = new Date().getHours();
     return (h >= 8 && h < 20) ? 'día' : 'noche';
   }
+  // Fecha del turno: el turno noche que empezó ayer a las 20:00 sigue siendo de ayer hasta las 08:00.
+  function fechaTurnoAhora() {
+    var d = new Date();
+    if (d.getHours() < 8) d.setDate(d.getDate() - 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
   function horaAhora() {
     var d = new Date();
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -186,30 +256,61 @@
   function aMin(hhmm) { var p = hhmm.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
   function duracion(ini, fin) { return (aMin(fin) - aMin(ini) + 1440) % 1440; }
   function esEntero(v) { return /^\d+$/.test(String(v).trim()); }
-
-  function minutos(d) { return (d.inicio && d.termino) ? duracion(d.inicio, d.termino) : null; }
-  function horasHombre(d) {
-    var dur = minutos(d);
-    if (dur === null) return null;
-    var mt = esEntero(d.min_traslado) ? parseInt(d.min_traslado, 10) : 0;
-    var me = esEntero(d.min_espera_bloqueo) ? parseInt(d.min_espera_bloqueo, 10) : 0;
-    var n = parseInt(d.n_trabajadores, 10) || 0;
-    return Math.round((dur + mt + me) * n / 60 * 10) / 10;
+  function fmt(n) { return String(Number(n).toFixed(1)).replace('.', ','); }
+  function fmtHM(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + ' h' + (m ? ' ' + m + ' min' : '') : m + ' min';
   }
-  function fmt(n) { return String(n.toFixed(1)).replace('.', ','); }
+  function fmtFecha(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : esc(iso); }
 
   function areaFinal(d) { return d.area === '__otro' ? d.areaOtra.trim() : d.area; }
-  function equipoFinal(d) { return d.equipo === '__otro' ? d.equipoOtro.trim() : d.equipo; }
+  function actFinal(a) {
+    return {
+      equipo: a.equipo === '__otro' ? a.equipoOtro.trim() : a.equipo,
+      sub: a.sub === '__otro' ? a.subOtro.trim() : a.sub,
+      detalle: a.detalle.trim(), inicio: a.inicio, termino: a.termino, n_ot: a.n_ot
+    };
+  }
+  function durActs(acts) {
+    return acts.reduce(function (s, a) { return s + ((a.inicio && a.termino && a.inicio !== a.termino) ? duracion(a.inicio, a.termino) : 0); }, 0);
+  }
+  function minutosDe(v) { return esEntero(v) ? parseInt(v, 10) : 0; }
+  function horasHombre(dur, traslado, espera, trab) { return Math.round((dur + traslado + espera) * trab / 60 * 10) / 10; }
+  function hhBorrador(d) {
+    return horasHombre(durActs(d.acts), minutosDe(d.min_traslado), minutosDe(d.min_espera_bloqueo), parseInt(d.n_trabajadores, 10) || 0);
+  }
+  function equiposUnicos(acts) {
+    var v = [];
+    acts.forEach(function (a) { if (a.equipo && v.indexOf(a.equipo) < 0) v.push(a.equipo); });
+    return v;
+  }
 
   // Fila del servidor → datos para la pantalla
   function aVista(f) {
+    var acts = (f.actividades || []).slice().sort(function (a, b) { return a.n - b.n; }).map(function (a) {
+      return {
+        id: a.id_actividad, n: a.n, equipo: a.equipo, sub: a.equipo_actividad, detalle: a.detalle_realizado,
+        inicio: String(a.hora_inicio || '').slice(0, 5), termino: String(a.hora_termino || '').slice(0, 5),
+        dur: a.duracion_min, n_ot: a.n_ot || ''
+      };
+    });
     return {
-      id: f.id_checklist, area: f.area, equipo: f.equipo, equipoAct: f.equipo_actividad,
-      detalle: f.detalle_realizado, obs: f.observaciones || '', fecha: f.fecha_turno, turno: f.turno,
-      inicio: String(f.hora_inicio || '').slice(0, 5), termino: String(f.hora_termino || '').slice(0, 5), n_ot: f.n_ot || '',
+      id: f.id_checklist, area: f.area, equipo: f.equipo, acts: acts,
+      obs: f.observaciones || '', fecha: f.fecha_turno, turno: f.turno,
       traslado: f.min_traslado, espera: f.min_espera_bloqueo, trab: f.n_trabajadores, hh: Number(f.horas_hombre),
-      estado: f.estado, cargo: f.cargo, autor: f.autor, empresa: f.empresa, creadoPor: f.creado_por,
-      creadoEn: f.creado_en, recibidoEn: f.recibido_en, anuladoEn: f.anulado_en, motivo: f.motivo_anulacion || ''
+      dur: f.duracion_min, estado: f.estado, cargo: f.cargo, autor: f.autor, empresa: f.empresa, creadoPor: f.creado_por,
+      creadoEn: f.creado_en, recibidoEn: f.recibido_en, anuladoEn: f.anulado_en, motivo: f.motivo_anulacion || '',
+      firma: f.firma || ''
+    };
+  }
+  // Checklist guardado en el teléfono → mismos datos que aVista (para la confirmación y el documento)
+  function regAVista(c) {
+    normalizarReg(c);
+    return {
+      id: c.folio || null, area: c.area, equipo: equiposUnicos(c.acts).join(', '),
+      acts: c.acts.map(function (a, i) { return { n: i + 1, equipo: a.equipo, sub: a.sub, detalle: a.detalle, inicio: a.inicio, termino: a.termino, dur: duracion(a.inicio, a.termino), n_ot: a.n_ot }; }),
+      obs: c.obs, fecha: c.fecha, turno: c.turno, traslado: c.traslado, espera: c.espera, trab: c.trab, hh: c.hh,
+      dur: durActs(c.acts), estado: c.estado, cargo: c.cargo, autor: U().nombre, empresa: U().empresa, firma: c.firma || ''
     };
   }
   function fechaHora(iso) {
@@ -219,13 +320,86 @@
   }
   function etiquetaEstado(e) { return '<span class="estado estado-' + esc(e) + '">' + esc(ESTADOS[e] || e) + '</span>'; }
 
+  /* ---------- Horas del turno contra la meta ----------
+     Cuenta, para la fecha y el turno: el tiempo de cada actividad más la espera de bloqueo (no es responsabilidad
+     de Sigma). El traslado no cuenta, porque el turno ya descuenta 2 h de traslado. Los anulados no cuentan;
+     los pendientes sin señal sí. */
+  function cargarMios() {
+    if (!esSupervisor() || !S.senal) return Promise.resolve();
+    if (S.mios.estado === 'cargando') return Promise.resolve();
+    S.mios.estado = 'cargando';
+    return pedir('GET', '/api/checklists').then(function (r) {
+      S.mios = r.ok ? { estado: 'ok', datos: (r.datos.checklists || []).map(aVista) } : { estado: 'error', datos: [] };
+    });
+  }
+  function otrosDelTurno(fecha, turno) {
+    var v = [];
+    S.mios.datos.forEach(function (c) { if (c.fecha === fecha && c.turno === turno && c.estado !== 'anulado') v.push(c); });
+    S.pendientes.forEach(function (p) {
+      var c = regAVista(p);
+      if (c.fecha === fecha && c.turno === turno && !(p.folio && v.some(function (x) { return x.id === p.folio; }))) v.push(c);
+    });
+    return v;
+  }
+  function minutosTurno(fecha, turno, extraActs, extraEspera) {
+    var total = 0;
+    otrosDelTurno(fecha, turno).forEach(function (c) { total += (c.dur || 0) + (c.espera || 0); });
+    if (extraActs) total += durActs(extraActs) + (extraEspera || 0);
+    return total;
+  }
+  function tarjetaHoras(fecha, turno, minutos, titulo) {
+    var pct = Math.min(100, Math.round(minutos / META_MIN * 100));
+    var falta = META_MIN - minutos;
+    var msg = falta > 0
+      ? 'Te faltan <strong>' + fmtHM(falta) + '</strong> para la meta de ' + (META_MIN / 60) + ' h.'
+      : (falta === 0 ? '<strong>Meta de ' + (META_MIN / 60) + ' h completa.</strong>' : '<strong>Meta de ' + (META_MIN / 60) + ' h completa + ' + fmtHM(-falta) + ' extra.</strong>');
+    var nota = S.mios.estado === 'ok' ? '' :
+      '<p class="ayuda">' + (S.mios.estado === 'cargando' ? 'Cargando tus otros checklists del turno…' : 'No se pudieron cargar tus otros checklists de este turno (sin señal): la cifra puede ser menor que la real.') + '</p>';
+    return '<div class="tarjeta horas-turno" aria-live="polite">' +
+      '<span class="etiqueta">' + esc(titulo || 'Horas del turno') + ' · ' + fmtFecha(fecha) + ' · ' + esc(turno) + '</span>' +
+      '<p class="cifra">' + fmtHM(minutos) + ' de ' + (META_MIN / 60) + ' h</p>' +
+      '<div class="medidor" role="img" aria-label="' + pct + ' % de la meta"><span style="width:' + pct + '%"></span></div>' +
+      '<p>' + msg + '</p>' +
+      '<p class="ayuda">Cuenta el tiempo de las actividades más la espera de bloqueo; el traslado no se suma. Si haces horas extra, puedes pasar la meta.</p>' +
+      nota + '</div>';
+  }
+
+  /* ---------- Cruces de horario (solo se avisa al capataz: tiene una sola cuadrilla) ---------- */
+  function relTurno(hhmm, turno) { return (aMin(hhmm) - (turno === 'noche' ? 1200 : 480) + 1440) % 1440; }
+  function cruces(d) {
+    if (U().rol !== 'capataz') return [];
+    var tramos = [];
+    d.acts.forEach(function (a, i) {
+      var f = actFinal(a);
+      if (!f.inicio || !f.termino || f.inicio === f.termino) return;
+      var ini = relTurno(f.inicio, d.turno);
+      tramos.push({ ini: ini, fin: ini + duracion(f.inicio, f.termino), txt: 'la actividad ' + (i + 1) + ' (' + f.inicio + ' a ' + f.termino + ')' });
+    });
+    otrosDelTurno(d.fecha, d.turno).forEach(function (c) {
+      c.acts.forEach(function (a) {
+        if (!a.inicio || !a.termino) return;
+        var ini = relTurno(a.inicio, c.turno);
+        tramos.push({ ini: ini, fin: ini + duracion(a.inicio, a.termino), txt: (c.id ? 'el folio ' + c.id : 'un pendiente') + ' (' + a.inicio + ' a ' + a.termino + ')', otro: true });
+      });
+    });
+    var avisos = [];
+    for (var i = 0; i < tramos.length; i++) {
+      for (var j = i + 1; j < tramos.length; j++) {
+        if (tramos[i].otro && tramos[j].otro) continue;
+        if (tramos[i].ini < tramos[j].fin && tramos[j].ini < tramos[i].fin) avisos.push(tramos[i].txt + ' se cruza con ' + tramos[j].txt);
+      }
+    }
+    return avisos;
+  }
+
   /* ---------- navegación ---------- */
   var TITULOS = {
-    login: 'Iniciar sesión', p1: 'Nuevo checklist', p2: 'Detalle realizado y horas', p3: 'Firma',
-    p4: 'Confirmación', lista: 'Checklists', ver: 'Detalle del checklist'
+    login: 'Iniciar sesión', p1: 'Nuevo checklist', p2: 'Observaciones y horas', p3: 'Firma',
+    p4: 'Confirmación', lista: 'Checklists', ver: 'Detalle del checklist', catalogo: 'Catálogo de equipos'
   };
   // Pantallas de cada rol (solo para orientar: los permisos reales los revisa el servidor)
   var DE_SUPERVISOR = ['p1', 'p2', 'p3', 'p4', 'lista', 'ver'];
+  var DE_PROGRAMADOR = ['lista', 'ver', 'catalogo'];
   var DE_OTROS = ['lista', 'ver'];
 
   function partes() { return (location.hash || '').replace(/^#\/?/, '').split('/'); }
@@ -244,14 +418,13 @@
     var el = ctl('sesion-bar');
     if (!S.sesion) { el.hidden = true; el.innerHTML = ''; return; }
     var u = U(), r = ruta();
+    function enlace(dest, txt) { return '<a href="#/' + dest + '"' + (r === dest ? ' aria-current="page"' : '') + '>' + txt + '</a>'; }
     el.hidden = false;
     el.innerHTML =
       '<span class="sesion-quien"><strong>' + esc(u.nombre) + '</strong> · ' + esc(u.cargo) + '</span>' +
       '<nav class="sesion-nav" aria-label="Menú">' +
-        (esSupervisor()
-          ? '<a href="#/p1"' + (r === 'p1' ? ' aria-current="page"' : '') + '>Nuevo checklist</a>' +
-            '<a href="#/lista"' + (r === 'lista' ? ' aria-current="page"' : '') + '>Mis checklists</a>'
-          : '<a href="#/lista"' + (r === 'lista' ? ' aria-current="page"' : '') + '>Bandeja</a>') +
+        (esSupervisor() ? enlace('p1', 'Nuevo checklist') + enlace('lista', 'Mis checklists')
+          : enlace('lista', 'Bandeja') + (esProgramador() ? enlace('catalogo', 'Catálogo') : '')) +
         '<button type="button" class="btn-link" id="salir">Salir</button>' +
       '</nav>';
     ctl('salir').onclick = function () {
@@ -261,23 +434,26 @@
   }
 
   function render() {
+    cerrarDocumento();
     var r = ruta();
     if (!S.sesion) { r = 'login'; if (location.hash !== '#/login') location.replace('#/login'); }
     else {
-      var permitidas = esSupervisor() ? DE_SUPERVISOR : DE_OTROS;
+      var permitidas = esSupervisor() ? DE_SUPERVISOR : (esProgramador() ? DE_PROGRAMADOR : DE_OTROS);
       if (!r || r === 'login' || permitidas.indexOf(r) < 0) { r = inicio(); location.replace('#/' + r); }
       if (r === 'p2' && !S.draft.p1Ok) { r = 'p1'; location.replace('#/p1'); }
       if (r === 'p3' && !S.draft.p2Ok) { r = S.draft.p1Ok ? 'p2' : 'p1'; location.replace('#/' + r); }
       if (r === 'p4' && !S.last) { r = 'p1'; location.replace('#/p1'); }
     }
     pintarSesion();
-    ({ login: vistaLogin, p1: vistaP1, p2: vistaP2, p3: vistaP3, p4: vistaP4, lista: vistaLista, ver: vistaVer })[r]();
+    ({ login: vistaLogin, p1: vistaP1, p2: vistaP2, p3: vistaP3, p4: vistaP4, lista: vistaLista, ver: vistaVer, catalogo: vistaCatalogo })[r]();
     document.title = TITULOS[r] + ' · ReporteMtto';
     app.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     reengancharIr();
     if (r === 'lista') cargarLista();
     if (r === 'ver') cargarDetalle();
+    if (r === 'catalogo') cargarCatalogoVista();
+    if (r === 'p2') cargarMios().then(function () { if (ruta() === 'p2') refrescarHorasP2(); });
   }
 
   function reengancharIr() {
@@ -320,7 +496,9 @@
         S.ocupado = false;
         if (r.ok && r.datos.access_token) {
           guardarSesion(r.datos); S.avisoLogin = ''; cargarPendientes();
+          S.draft = nuevoBorrador();
           toast('Hola, ' + U().nombre + '.');
+          cargarCatalogo().then(refrescarP1SiVacio);
           go(inicio());
           if (S.senal && S.pendientes.length) reenviarPendientes();
           return;
@@ -333,8 +511,8 @@
   }
 
   /* ---------- helpers de formulario ---------- */
-  function opciones(lista, actual, otro) {
-    var h = '<option value="">Elige una opción</option>';
+  function opciones(lista, actual, otro, textoVacio) {
+    var h = '<option value="">' + esc(textoVacio || 'Elige una opción') + '</option>';
     lista.forEach(function (o) {
       h += '<option value="' + esc(o) + '"' + (o === actual ? ' selected' : '') + '>' + esc(o) + '</option>';
     });
@@ -363,7 +541,7 @@
 
   // Al corregir un campo, su mensaje de error desaparece
   function limpiarErroresAlEscribir(form) {
-    var mapa = { areaOtra: 'area', equipoOtro: 'equipo' };
+    var mapa = { areaOtra: 'area', equipoOtro: 'equipo', subOtro: 'sub' };
     ['input', 'change'].forEach(function (ev) {
       form.addEventListener(ev, function (e) {
         var id = e.target.id;
@@ -371,15 +549,74 @@
         var clave = mapa[id] || id;
         var el = document.getElementById('err-' + clave);
         if (el && el.textContent) mostrarErr('err-' + clave, '', document.getElementById(clave));
+        e.target.removeAttribute('aria-invalid');
       });
     });
   }
 
-  /* ---------- P1 · Nuevo checklist ---------- */
+  /* ---------- P1 · Nuevo checklist: área, fecha, turno y actividades ---------- */
+  function resumenAct(a, i, d) {
+    var f = actFinal(a);
+    return '<li class="act-resumen">' +
+      '<div><strong>Actividad ' + (i + 1) + '</strong> · ' + esc(f.inicio) + ' a ' + esc(f.termino) + ' (' + fmtHM(duracion(f.inicio, f.termino)) + ')' +
+      '<br>' + esc(f.equipo) + ' · ' + esc(f.sub) + (f.n_ot ? ' · OT ' + esc(f.n_ot) : '') +
+      '<br><span class="ayuda">' + esc(f.detalle.length > 90 ? f.detalle.slice(0, 90) + '…' : f.detalle) + '</span></div>' +
+      '<div class="act-botones">' +
+        '<button type="button" class="btn-sec" data-editar="' + i + '" aria-label="Editar la actividad ' + (i + 1) + '">Editar</button>' +
+        (d.acts.length > 1 ? '<button type="button" class="btn-sec peligro" data-quitar="' + i + '" aria-label="Quitar la actividad ' + (i + 1) + '">Quitar</button>' : '') +
+      '</div></li>';
+  }
+
+  function formAct(a, i, d) {
+    var area = areaFinal(d);
+    var listaEq = (d.area && d.area !== '__otro') ? equiposCat(area) : [];
+    var sinListaEq = d.area && listaEq.length === 0;
+    var eq = a.equipo === '__otro' ? '' : a.equipo;
+    var listaSub = (eq && d.area !== '__otro') ? subsCat(area, eq) : [];
+    var subTexto = !listaSub.length;   // sin lista de sub equipos: se escribe
+    return '<fieldset class="act-form" id="act-abierta">' +
+      '<legend>Actividad ' + (i + 1) + (d.acts.length > 1 ? ' de ' + d.acts.length : '') + '</legend>' +
+
+      '<div class="campo"><label for="equipo">Equipo *</label>' +
+        '<select id="equipo" aria-describedby="err-equipo"' + (d.area ? '' : ' disabled') + '>' +
+          (d.area ? opciones(listaEq, a.equipo, true) : '<option value="">Primero elige el área</option>') + '</select>' +
+        (sinListaEq ? '<p class="ayuda">Esta área no tiene equipos en el catálogo: elige «Otro (escribir)».</p>' : '') +
+        '<div class="campo" id="wrap-equipoOtro"' + (a.equipo === '__otro' ? '' : ' hidden') + '><label for="equipoOtro">Nombre del equipo *</label>' +
+        '<input type="text" id="equipoOtro" maxlength="80" placeholder="Ej: Correa Nueva" value="' + esc(a.equipoOtro) + '"></div>' +
+        campoErr('equipo') + '</div>' +
+
+      '<div class="campo"><label for="' + (subTexto ? 'subOtro' : 'sub') + '">Equipo de la actividad (sub equipo) *</label>' +
+        (subTexto
+          ? '<input type="text" id="subOtro" maxlength="120" aria-describedby="ayuda-sub err-sub" placeholder="Ej: Polea de cola" value="' + esc(a.sub === '__otro' ? a.subOtro : (a.sub || a.subOtro)) + '">' +
+            '<p class="ayuda" id="ayuda-sub">' + (a.equipo ? 'Este equipo no tiene sub equipos en el catálogo: escríbelo.' : 'Primero elige el equipo.') + '</p>'
+          : '<select id="sub" aria-describedby="err-sub">' + opciones(listaSub, a.sub, true) + '</select>' +
+            '<div class="campo" id="wrap-subOtro"' + (a.sub === '__otro' ? '' : ' hidden') + '><label for="subOtro">Nombre del sub equipo *</label>' +
+            '<input type="text" id="subOtro" maxlength="120" placeholder="Ej: Polea de cola" value="' + esc(a.subOtro) + '"></div>') +
+        campoErr('sub') + '</div>' +
+
+      '<div class="campo"><label for="detalle">Detalle realizado *</label>' +
+        '<textarea id="detalle" maxlength="2000" aria-describedby="ayuda-det err-detalle" placeholder="Escribe o pega aquí lo que se hizo">' + esc(a.detalle) + '</textarea>' +
+        '<p class="ayuda" id="ayuda-det">Puedes pegar el reporte que ya tienes escrito en las notas de tu teléfono.</p>' + campoErr('detalle') + '</div>' +
+
+      '<div class="campo"><label for="inicio">Hora inicio *</label>' +
+        '<div class="fila"><input type="time" id="inicio" aria-describedby="err-inicio" value="' + esc(a.inicio) + '">' +
+        '<button type="button" class="btn-sec" data-ahora="inicio">Ahora</button></div>' + campoErr('inicio') + '</div>' +
+
+      '<div class="campo"><label for="termino">Hora término *</label>' +
+        '<div class="fila"><input type="time" id="termino" aria-describedby="err-termino" value="' + esc(a.termino) + '">' +
+        '<button type="button" class="btn-sec" data-ahora="termino">Ahora</button></div>' + campoErr('termino') + '</div>' +
+
+      '<div class="campo"><label for="n_ot">N° OT SAP <span class="opc">(opcional)</span></label>' +
+        '<input type="text" inputmode="numeric" id="n_ot" aria-describedby="ayuda-ot err-n_ot" placeholder="Ej: 111254880" value="' + esc(a.n_ot) + '">' +
+        '<p class="ayuda" id="ayuda-ot">Si aún no lo tienes, déjalo vacío: el programador lo completa.</p>' + campoErr('n_ot') + '</div>' +
+      '</fieldset>';
+  }
+
   function vistaP1() {
     var d = S.draft;
-    var listaEq = (d.area && d.area !== '__otro') ? (EQUIPOS[d.area] || []) : [];
-    var sinLista = d.area && listaEq.length === 0; // Superficie u «Otro»: solo escribir
+    var areas = areasCat();
+    var resumenes = '';
+    d.acts.forEach(function (a, i) { if (i !== d.abierta) resumenes += resumenAct(a, i, d); });
     app.innerHTML =
       '<header class="topbar">' +
         '<button type="button" class="back" id="cancelar">‹ Cancelar</button>' +
@@ -387,21 +624,13 @@
       '<form class="screen" id="f1" novalidate>' +
         '<div id="aviso-pend" role="status"></div>' +
         '<div><p class="paso">Paso 1 de 3</p><h1>Nuevo checklist</h1></div>' +
-        '<p class="ayuda">Son los mismos recuadros de la hoja del check list. Los campos con * son obligatorios.</p>' +
+        '<p class="ayuda">Son los mismos recuadros de la hoja del check list: un área y las actividades que hiciste en ella. Los campos con * son obligatorios.</p>' +
 
         '<div class="campo"><label for="area">Área *</label>' +
-          '<select id="area" aria-describedby="err-area">' + opciones(AREAS, d.area, true) + '</select>' +
+          '<select id="area" aria-describedby="err-area">' + opciones(areas, d.area, true) + '</select>' +
           '<div class="campo" id="wrap-areaOtra"' + (d.area === '__otro' ? '' : ' hidden') + '><label for="areaOtra">Nombre del área *</label>' +
           '<input type="text" id="areaOtra" maxlength="80" placeholder="Ej: Taller" value="' + esc(d.areaOtra) + '"></div>' +
           campoErr('area') + '</div>' +
-
-        '<div class="campo"><label for="equipo">Equipo *</label>' +
-          '<select id="equipo" aria-describedby="err-equipo"' + (d.area ? '' : ' disabled') + '>' +
-            (d.area ? opciones(listaEq, d.equipo, true) : '<option value="">Primero elige el área</option>') + '</select>' +
-          (sinLista ? '<p class="ayuda">Esta área no tiene lista de equipos: elige «Otro (escribir)».</p>' : '') +
-          '<div class="campo" id="wrap-equipoOtro"' + (d.equipo === '__otro' ? '' : ' hidden') + '><label for="equipoOtro">Nombre del equipo *</label>' +
-          '<input type="text" id="equipoOtro" maxlength="80" placeholder="Ej: Correa Nueva" value="' + esc(d.equipoOtro) + '"></div>' +
-          campoErr('equipo') + '</div>' +
 
         '<div class="fila-2">' +
           '<div class="campo"><label for="fecha">Fecha del turno *</label>' +
@@ -412,46 +641,54 @@
         '</div>' +
         '<p class="ayuda">Fecha y turno vienen preseleccionados según la hora del teléfono. Cámbialos si reportas otro turno.</p>' +
 
-        '<div class="campo"><label for="equipoAct">Equipo de la actividad *</label>' +
-          '<input type="text" id="equipoAct" maxlength="120" aria-describedby="ayuda-eqact err-equipoAct" placeholder="Ej: Polea de cola de Correa Reversible" value="' + esc(d.equipoAct) + '">' +
-          '<p class="ayuda" id="ayuda-eqact">Puede ser un sub equipo del equipo de arriba.</p>' + campoErr('equipoAct') + '</div>' +
-
-        '<div class="campo"><label for="inicio">Hora inicio *</label>' +
-          '<div class="fila"><input type="time" id="inicio" aria-describedby="err-inicio" value="' + esc(d.inicio) + '">' +
-          '<button type="button" class="btn-sec" data-ahora="inicio">Ahora</button></div>' + campoErr('inicio') + '</div>' +
-
-        '<div class="campo"><label for="termino">Hora término *</label>' +
-          '<div class="fila"><input type="time" id="termino" aria-describedby="err-termino" value="' + esc(d.termino) + '">' +
-          '<button type="button" class="btn-sec" data-ahora="termino">Ahora</button></div>' + campoErr('termino') + '</div>' +
-
-        '<div class="campo"><label for="n_ot">N° OT SAP <span class="opc">(opcional)</span></label>' +
-          '<input type="text" inputmode="numeric" id="n_ot" aria-describedby="ayuda-ot err-n_ot" placeholder="Ej: 111254880" value="' + esc(d.n_ot) + '">' +
-          '<p class="ayuda" id="ayuda-ot">Si aún no lo tienes, déjalo vacío: el programador lo completa.</p>' + campoErr('n_ot') + '</div>' +
+        '<h2 class="sub-titulo">Actividades en esta área</h2>' +
+        (resumenes ? '<ul class="lista act-lista">' + resumenes + '</ul>' : '') +
+        formAct(d.acts[d.abierta], d.abierta, d) +
+        '<p class="err" id="err-acts" role="alert"></p>' +
+        (d.acts.length < MAX_ACT
+          ? '<button type="button" class="btn-sec" id="otra-act">+ Añadir otra actividad en esta área</button>'
+          : '<p class="ayuda">Llegaste al máximo de ' + MAX_ACT + ' actividades: envía las demás en otro checklist.</p>') +
 
         '<div class="acciones"><button type="submit" class="btn-primario">Siguiente</button></div>' +
       '</form>';
 
+    var a = d.acts[d.abierta];
     function guardar() {
       d.area = $('#area').value;
       d.areaOtra = $('#areaOtra').value;
-      d.equipo = $('#equipo').value;
-      d.equipoOtro = $('#equipoOtro').value;
-      d.equipoAct = $('#equipoAct').value;
       d.fecha = $('#fecha').value || d.fecha;
       d.turno = $('#turno').value;
-      d.inicio = $('#inicio').value;
-      d.termino = $('#termino').value;
-      d.n_ot = $('#n_ot').value.trim();
+      a.equipo = $('#equipo').value;
+      a.equipoOtro = $('#equipoOtro').value;
+      var selSub = $('#sub');
+      if (selSub) { a.sub = selSub.value; a.subOtro = $('#subOtro').value; }
+      else { a.sub = '__otro'; a.subOtro = $('#subOtro').value; }
+      a.detalle = $('#detalle').value;
+      a.inicio = $('#inicio').value;
+      a.termino = $('#termino').value;
+      a.n_ot = $('#n_ot').value.trim();
     }
+    function redibujar(foco) { vistaP1(); reengancharIr(); if (foco && document.getElementById(foco)) document.getElementById(foco).focus(); }
+
     $('#area').addEventListener('change', function () {
-      guardar(); d.equipo = ''; d.equipoOtro = '';
-      var lista = (d.area && d.area !== '__otro') ? (EQUIPOS[d.area] || []) : [];
-      if (d.area && lista.length === 0) d.equipo = '__otro'; // sin lista: se escribe
-      vistaP1(); reengancharIr();
+      guardar();
+      // Al cambiar el área, los equipos elegidos ya no corresponden: se vuelven a elegir.
+      var habiaEquipos = d.acts.some(function (x) { return x.equipo; });
+      d.acts.forEach(function (x) { x.equipo = ''; x.equipoOtro = ''; x.sub = ''; x.subOtro = ''; });
+      var lista = (d.area && d.area !== '__otro') ? equiposCat(areaFinal(d)) : [];
+      if (d.area && lista.length === 0) d.acts.forEach(function (x) { x.equipo = '__otro'; });
+      if (habiaEquipos) toast('Cambiaste el área: elige de nuevo el equipo de cada actividad.');
+      redibujar(d.area === '__otro' ? 'areaOtra' : 'equipo');
     });
     $('#equipo').addEventListener('change', function () {
-      guardar(); $('#wrap-equipoOtro').hidden = (d.equipo !== '__otro');
-      if (d.equipo === '__otro') $('#equipoOtro').focus();
+      guardar(); a.sub = ''; a.subOtro = '';
+      redibujar(a.equipo === '__otro' ? 'equipoOtro' : null);
+      if (a.equipo && a.equipo !== '__otro') { var s = document.getElementById('sub') || document.getElementById('subOtro'); if (s) s.focus(); }
+    });
+    var selSub = $('#sub');
+    if (selSub) selSub.addEventListener('change', function () {
+      guardar(); $('#wrap-subOtro').hidden = (a.sub !== '__otro');
+      if (a.sub === '__otro') $('#subOtro').focus();
     });
     $$('[data-ahora]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -460,13 +697,57 @@
         mostrarErr('err-' + id, '', $('#' + id));
       });
     });
+    $$('[data-editar]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        guardar();
+        var errs = validarAct(a, d);
+        if (Object.keys(errs).length) { mostrarErroresAct(errs); $('#err-acts').textContent = '⚠ Termina o corrige la actividad abierta antes de editar otra.'; return; }
+        d.abierta = parseInt(b.getAttribute('data-editar'), 10); redibujar('equipo');
+      });
+    });
+    $$('[data-quitar]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        guardar();
+        var i = parseInt(b.getAttribute('data-quitar'), 10);
+        abrirDialogo(
+          '<h2 id="doc-title">¿Quitar la actividad ' + (i + 1) + '?</h2>' +
+          '<p>Se borrará lo que escribiste en esa actividad.</p>' +
+          '<div class="acciones"><button type="button" class="btn-primario" id="dlg-si">Quitar</button>' +
+          '<button type="button" class="btn-sec" id="dlg-no">Cancelar</button></div>');
+        $('#dlg-si', dlg).addEventListener('click', function () {
+          d.acts.splice(i, 1);
+          if (d.abierta > i) d.abierta--;
+          if (d.abierta >= d.acts.length) d.abierta = d.acts.length - 1;
+          dlg.close(); toast('Actividad quitada.'); redibujar();
+        });
+        $('#dlg-no', dlg).addEventListener('click', function () { dlg.close(); });
+      });
+    });
+    var bOtra = $('#otra-act');
+    if (bOtra) bOtra.addEventListener('click', function () {
+      guardar();
+      var errs = validarCabecera(d);
+      var ea = validarAct(a, d);
+      Object.keys(ea).forEach(function (k) { errs[k] = ea[k]; });
+      if (mostrarErroresAct(errs)) return;
+      // La siguiente actividad parte cuando terminó la anterior (se puede corregir).
+      var ultimo = d.acts[d.acts.length - 1].termino;
+      d.acts.push(nuevaAct(ultimo));
+      var prev = actFinal(a);
+      var nueva = d.acts[d.acts.length - 1];
+      nueva.equipo = a.equipo; nueva.equipoOtro = a.equipoOtro;   // suele ser el mismo equipo: se puede cambiar
+      d.abierta = d.acts.length - 1;
+      toast('Actividad ' + d.acts.length + ': parte a las ' + (ultimo || '—') + ', cuando terminó la anterior (' + prev.sub + ').');
+      redibujar();
+      var s = document.getElementById('sub') || document.getElementById('subOtro'); if (s) s.focus();
+    });
     $('#cancelar').addEventListener('click', function () {
       guardar();
-      var hayDatos = d.area || d.equipoAct || d.inicio || d.termino || d.n_ot;
+      var hayDatos = d.area || d.acts.length > 1 || a.equipo || a.detalle || a.inicio || a.termino || a.n_ot;
       if (!hayDatos) { toast('No hay nada que descartar.'); return; }
       abrirDialogo(
         '<h2 id="doc-title">¿Descartar el checklist?</h2>' +
-        '<p>Se borrará lo que escribiste en este checklist.</p>' +
+        '<p>Se borrará lo que escribiste en este checklist (' + d.acts.length + (d.acts.length === 1 ? ' actividad' : ' actividades') + ').</p>' +
         '<div class="acciones">' +
           '<button type="button" class="btn-primario" id="dlg-si">Descartar</button>' +
           '<button type="button" class="btn-sec" id="dlg-no">Seguir editando</button></div>');
@@ -480,42 +761,69 @@
     pintarAvisoPendientes();
     $('#f1').addEventListener('submit', function (e) {
       e.preventDefault(); guardar();
-      var errs = {}, foco = {};
-      if (!d.area) errs.area = 'Elige el área del trabajo.';
-      else if (d.area === '__otro' && !d.areaOtra.trim()) { errs.area = 'Escribe el nombre del área.'; foco.area = 'areaOtra'; }
-      if (!d.equipo) errs.equipo = 'Elige el equipo de la lista, o «Otro (escribir)» si no aparece.';
-      else if (d.equipo === '__otro' && !d.equipoOtro.trim()) { errs.equipo = 'Escribe el nombre del equipo.'; foco.equipo = 'equipoOtro'; }
-      if (!d.equipoAct.trim()) errs.equipoAct = 'Escribe el equipo de la actividad. Puede ser un sub equipo, por ejemplo «Polea de cola».';
-      if (!d.inicio) errs.inicio = 'Toca «Ahora» o escribe la hora de inicio, por ejemplo 20:15.';
-      if (!d.termino) errs.termino = 'Toca «Ahora» o escribe la hora de término, por ejemplo 22:40.';
-      else if (d.inicio && d.inicio === d.termino) errs.termino = 'La hora de término no puede ser igual a la de inicio. Corrígela.';
-      if (d.n_ot && !/^\d{9}$/.test(d.n_ot)) errs.n_ot = 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo o déjalo vacío.';
-      if (aplicarErrores(['area', 'equipo', 'equipoAct', 'inicio', 'termino', 'n_ot'], errs, foco)) return;
+      var errs = validarCabecera(d);
+      var ea = validarAct(a, d);
+      Object.keys(ea).forEach(function (k) { errs[k] = ea[k]; });
+      if (mostrarErroresAct(errs)) return;
+      // Las demás actividades se revisaron al cerrarlas; si alguna quedó mal (por ejemplo, al cambiar el área), se abre.
+      for (var i = 0; i < d.acts.length; i++) {
+        if (Object.keys(validarAct(d.acts[i], d)).length) {
+          d.abierta = i; redibujar();
+          $('#err-acts').textContent = '⚠ Revisa la actividad ' + (i + 1) + ': le falta un dato.';
+          mostrarErroresAct(validarAct(d.acts[i], d));
+          return;
+        }
+      }
       d.p1Ok = true;
       go('p2');
     });
   }
 
-  /* ---------- P2 · Detalle realizado y horas ---------- */
+  function validarCabecera(d) {
+    var errs = {};
+    if (!d.area) errs.area = 'Elige el área del trabajo.';
+    else if (d.area === '__otro' && !d.areaOtra.trim()) errs.area = 'Escribe el nombre del área.';
+    return errs;
+  }
+  function validarAct(a, d) {
+    var errs = {};
+    if (!a.equipo) errs.equipo = d.area ? 'Elige el equipo de la lista, o «Otro (escribir)» si no aparece.' : 'Primero elige el área, y después el equipo.';
+    else if (a.equipo === '__otro' && !a.equipoOtro.trim()) errs.equipo = 'Escribe el nombre del equipo.';
+    var sub = a.sub === '__otro' ? a.subOtro.trim() : a.sub;
+    if (!sub) errs.sub = a.sub === '' ? 'Elige el sub equipo de la lista, o «Otro (escribir)» si no aparece.' : 'Escribe el equipo de la actividad, por ejemplo «Polea de cola».';
+    if (!a.detalle.trim()) errs.detalle = 'Escribe lo que se hizo en la actividad, o pega tu reporte.';
+    if (!a.inicio) errs.inicio = 'Toca «Ahora» o escribe la hora de inicio, por ejemplo 20:15.';
+    if (!a.termino) errs.termino = 'Toca «Ahora» o escribe la hora de término, por ejemplo 22:40.';
+    else if (a.inicio && a.inicio === a.termino) errs.termino = 'La hora de término no puede ser igual a la de inicio. Corrígela.';
+    if (a.n_ot && !/^\d{9}$/.test(a.n_ot)) errs.n_ot = 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo o déjalo vacío.';
+    return errs;
+  }
+  function mostrarErroresAct(errs) {
+    var foco = {};
+    if (errs.area && S.draft.area === '__otro') foco.area = 'areaOtra';
+    var a = S.draft.acts[S.draft.abierta];
+    if (errs.equipo && a.equipo === '__otro') foco.equipo = 'equipoOtro';
+    if (errs.sub && (a.sub === '__otro' || !document.getElementById('sub'))) foco.sub = 'subOtro';
+    return aplicarErrores(['area', 'equipo', 'sub', 'detalle', 'inicio', 'termino', 'n_ot'], errs, foco);
+  }
+
+  /* ---------- P2 · Observaciones y horas ---------- */
   function vistaP2() {
     var d = S.draft;
-    var hh = horasHombre(d), dur = minutos(d);
+    var acts = d.acts.map(actFinal);
+    var dur = durActs(acts);
     app.innerHTML =
       barra('Volver', 'p1') +
       '<form class="screen" id="f2" novalidate>' +
-        '<div><p class="paso">Paso 2 de 3</p><h1>Detalle realizado y horas</h1></div>' +
-        '<p class="ayuda">' + esc(areaFinal(d)) + ' · ' + esc(equipoFinal(d)) + '<br>Actividad en: ' + esc(d.equipoAct) + '</p>' +
-
-        '<div class="campo"><label for="detalle">Detalle realizado *</label>' +
-          '<textarea id="detalle" maxlength="2000" aria-describedby="ayuda-det err-detalle" placeholder="Escribe o pega aquí lo que se hizo">' + esc(d.detalle) + '</textarea>' +
-          '<p class="ayuda" id="ayuda-det">Puedes pegar el reporte que ya tienes escrito en las notas de tu teléfono.</p>' + campoErr('detalle') + '</div>' +
+        '<div><p class="paso">Paso 2 de 3</p><h1>Observaciones y horas</h1></div>' +
+        '<p class="ayuda">' + esc(areaFinal(d)) + ' · ' + acts.length + (acts.length === 1 ? ' actividad' : ' actividades') + ' · ' + esc(equiposUnicos(acts).join(', ')) + '</p>' +
 
         '<div class="campo"><label for="obs">Observaciones detectadas durante recepción de actividades <span class="opc">(opcional)</span></label>' +
           '<textarea id="obs" maxlength="2000" aria-describedby="ayuda-obs" placeholder="Escribe o pega aquí lo que se detectó">' + esc(d.obs) + '</textarea>' +
           '<p class="ayuda" id="ayuda-obs">Si necesitas indicar el N° SAP de un repuesto, anótalo aquí.</p></div>' +
 
-        '<div class="tarjeta" aria-live="polite"><span>Duración actividad (calculada)</span>' +
-          '<span class="cifra" id="dur">' + (dur === null ? '—' : dur + ' min') + '</span></div>' +
+        '<div class="tarjeta" aria-live="polite"><span>Duración de las actividades (calculada)</span>' +
+          '<span class="cifra" id="dur">' + fmtHM(dur) + '</span></div>' +
 
         '<div class="fila-2">' +
           '<div class="campo"><label for="min_traslado">Tiempo traslado (min)</label>' +
@@ -530,39 +838,55 @@
             '<output id="n_trab" aria-live="polite">' + esc(d.n_trabajadores) + '</output>' +
             '<button type="button" id="mas" aria-label="Más un trabajador">+</button></div></div>' +
 
-        '<div class="tarjeta" aria-live="polite"><span>Horas hombre (calculadas)</span><span class="cifra" id="hh">' + (hh === null ? '—' : fmt(hh)) + '</span></div>' +
+        '<div class="tarjeta" aria-live="polite"><span>Horas hombre (calculadas)</span><span class="cifra" id="hh">' + fmt(hhBorrador(d)) + '</span></div>' +
+
+        '<div id="horas-p2"></div>' +
+        '<div id="cruces-p2"></div>' +
 
         '<div class="acciones"><button type="submit" class="btn-primario">Firmar</button></div>' +
       '</form>';
 
     function leer() {
-      d.detalle = $('#detalle').value;
       d.obs = $('#obs').value;
       d.min_traslado = $('#min_traslado').value.trim();
       d.min_espera_bloqueo = $('#min_espera_bloqueo').value.trim();
     }
     function refrescar() {
       leer();
-      var h = horasHombre(d);
-      $('#hh').textContent = h === null ? '—' : fmt(h);
+      $('#hh').textContent = fmt(hhBorrador(d));
       $('#n_trab').textContent = d.n_trabajadores;
+      refrescarHorasP2();
     }
     $$('#f2 input, #f2 textarea').forEach(function (i) { i.addEventListener('input', refrescar); });
     $('#menos').addEventListener('click', function () { d.n_trabajadores = Math.max(1, d.n_trabajadores - 1); refrescar(); });
-    $('#mas').addEventListener('click', function () { d.n_trabajadores = Math.min(20, d.n_trabajadores + 1); refrescar(); });
+    $('#mas').addEventListener('click', function () { d.n_trabajadores = Math.min(50, d.n_trabajadores + 1); refrescar(); });
+    refrescarHorasP2();
 
     limpiarErroresAlEscribir($('#f2'));
     $('#f2').addEventListener('submit', function (e) {
       e.preventDefault(); leer();
       var errs = {};
-      if (!d.detalle.trim()) errs.detalle = 'Escribe lo que se hizo en la actividad, o pega tu reporte.';
-      if (!esEntero(d.min_traslado)) errs.min_traslado = 'Escribe los minutos como número, por ejemplo 70. Si no hubo, deja 0.';
-      if (!esEntero(d.min_espera_bloqueo)) errs.min_espera_bloqueo = 'Escribe los minutos como número, por ejemplo 35. Si no hubo, deja 0.';
-      if (aplicarErrores(['detalle', 'min_traslado', 'min_espera_bloqueo'], errs)) return;
+      if (!esEntero(d.min_traslado) || parseInt(d.min_traslado, 10) > 600) errs.min_traslado = 'Escribe los minutos como número entre 0 y 600, por ejemplo 70. Si no hubo, deja 0.';
+      if (!esEntero(d.min_espera_bloqueo) || parseInt(d.min_espera_bloqueo, 10) > 600) errs.min_espera_bloqueo = 'Escribe los minutos como número entre 0 y 600, por ejemplo 35. Si no hubo, deja 0.';
+      if (aplicarErrores(['min_traslado', 'min_espera_bloqueo'], errs)) return;
       d.p2Ok = true;
       S.firmado = false;
       go('p3');
     });
+  }
+  function refrescarHorasP2() {
+    var d = S.draft, cont = document.getElementById('horas-p2');
+    if (!cont) return;
+    var acts = d.acts.map(actFinal);
+    var total = minutosTurno(d.fecha, d.turno, acts, minutosDe(d.min_espera_bloqueo));
+    cont.innerHTML = tarjetaHoras(d.fecha, d.turno, total, 'Con este checklist llevas');
+    var av = cruces(d), cc = document.getElementById('cruces-p2');
+    if (cc) cc.innerHTML = av.length
+      ? '<div class="banner-error" role="status"><strong>⚠ Horarios que se cruzan</strong>' +
+          '<p>Como capataz tienes una sola cuadrilla. Revisa las horas:</p><ul>' +
+          av.map(function (t) { return '<li>' + esc(t.charAt(0).toUpperCase() + t.slice(1)) + '.</li>'; }).join('') +
+          '</ul><p class="ayuda">Puedes enviar igual si es correcto (por ejemplo, un reemplazo).</p></div>'
+      : '';
   }
 
   /* ---------- P3 · Firma ---------- */
@@ -580,7 +904,7 @@
           '<p class="err" id="err-firma" role="alert"></p>' +
           '<div><button type="button" class="btn-sec" id="limpiar">Limpiar</button></div>' +
         '</div>' +
-        '<p class="ayuda">Quien recibe firma después, en el documento descargado.</p>' +
+        '<p class="ayuda">Tu firma queda guardada en el checklist y aparece en el documento. Quien recibe firma después, en el documento impreso.</p>' +
         '<p class="err" id="err-servidor" role="alert"></p>' +
         '<div class="acciones"><button type="button" class="btn-primario" id="enviar">Guardar y enviar</button></div>' +
       '</div>';
@@ -591,7 +915,7 @@
     cv.width = w * ratio; cv.height = h * ratio;
     var ctx = cv.getContext('2d');
     ctx.scale(ratio, ratio);
-    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#1A1A1A';
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1A1A1A';
     var dibujando = false;
     function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     cv.addEventListener('pointerdown', function (e) {
@@ -612,6 +936,13 @@
       $('#err-firma').textContent = msg ? '⚠ ' + msg : '';
       $('#firma-wrap').setAttribute('data-error', msg ? 'true' : 'false');
     }
+    // La firma se guarda como imagen PNG pequeña (unos 400 px de ancho) para que pese poco.
+    function firmaPng() {
+      var ancho = 400, alto = Math.round(400 * h / w);
+      var c2 = document.createElement('canvas'); c2.width = ancho; c2.height = alto;
+      c2.getContext('2d').drawImage(cv, 0, 0, ancho, alto);
+      return c2.toDataURL('image/png');
+    }
 
     $('#enviar').addEventListener('click', function () {
       if (S.enviando) return;
@@ -620,15 +951,21 @@
       S.enviando = true;
       var b = $('#enviar'); b.disabled = true; b.textContent = 'Enviando…'; b.setAttribute('aria-busy', 'true');
       var d = S.draft;
+      var acts = d.acts.map(actFinal);
       var reg = {
-        id: S.siguienteId++, area: areaFinal(d), equipo: equipoFinal(d), equipoAct: d.equipoAct.trim(),
-        detalle: d.detalle.trim(), obs: d.obs.trim(), fecha: d.fecha, turno: d.turno,
-        inicio: d.inicio, termino: d.termino, n_ot: d.n_ot,
+        id: S.siguienteId++, area: areaFinal(d), acts: acts,
+        obs: d.obs.trim(), fecha: d.fecha, turno: d.turno,
         traslado: parseInt(d.min_traslado, 10), espera: parseInt(d.min_espera_bloqueo, 10),
-        trab: d.n_trabajadores, hh: horasHombre(d), cargo: U().cargo, estado: 'pendiente',
-        idEnvio: nuevoIdEnvio()
+        trab: d.n_trabajadores, hh: hhBorrador(d), cargo: U().cargo, estado: 'pendiente',
+        idEnvio: d.idEnvio || nuevoIdEnvio(), firma: firmaPng()
       };
-      function terminar() { S.last = reg; S.enviando = false; go('p4'); }
+      // Al terminar, el borrador se vacía y la confirmación reemplaza a la firma en el historial: si se vuelve
+      // atrás (por ejemplo, desde la pantalla de impresión), no se llega a la firma y no se puede enviar de nuevo.
+      function terminar() {
+        S.last = reg; S.enviando = false; S.mios.estado = 'nada';
+        S.draft = nuevoBorrador(); S.firmado = false;
+        location.replace('#/p4');
+      }
 
       if (!S.senal) {            // sin señal: el teléfono ni siquiera intenta enviar
         setTimeout(function () { agregarPendiente(reg); terminar(); }, 1200);
@@ -669,13 +1006,16 @@
 
   /* ---------- Envío al servidor ---------- */
   function cargaUtil(c) {
+    normalizarReg(c);
     var p = {
-      area: c.area, equipo: c.equipo, equipo_actividad: c.equipoAct, fecha_turno: c.fecha, turno: c.turno,
-      hora_inicio: c.inicio, hora_termino: c.termino, n_ot: c.n_ot, detalle_realizado: c.detalle,
+      area: c.area, fecha_turno: c.fecha, turno: c.turno,
       observaciones: c.obs, n_trabajadores: c.trab, min_traslado: c.traslado, min_espera_bloqueo: c.espera,
-      id_envio: c.idEnvio
+      id_envio: c.idEnvio, firma: c.firma || null,
+      actividades: c.acts.map(function (a) {
+        return { equipo: a.equipo, equipo_actividad: a.sub, detalle_realizado: a.detalle, hora_inicio: a.inicio, hora_termino: a.termino, n_ot: a.n_ot };
+      })
     };
-    if (S.pocInvalido) p.n_ot = '123';   // prueba: manda un dato que el formulario no dejaría pasar
+    if (S.pocInvalido) p.actividades[0].n_ot = '123';   // prueba: manda un dato que el formulario no dejaría pasar
     return p;
   }
   function enviarAlServidor(c) { return pedir('POST', '/api/checklists', cargaUtil(c)); }
@@ -686,6 +1026,7 @@
     var lista = S.pendientes.slice(); S.pendientes = []; var enviados = 0, sinSesion = false;
     var refrescar = function () {
       var r = ruta();
+      S.mios.estado = 'nada';
       if (r === 'lista') cargarLista();
       else if (r === 'p4') { vistaP4(); reengancharIr(); }
       else if (r === 'p1') pintarAvisoPendientes();
@@ -718,6 +1059,10 @@
   function vistaP4() {
     var l = S.last;
     var ok = l.estado === 'enviado';
+    var v = regAVista(l);
+    var resumen = '<p>' + esc(v.area) + ' · ' + v.acts.length + (v.acts.length === 1 ? ' actividad' : ' actividades') + '</p>' +
+      '<p>' + esc(v.equipo) + '</p>' +
+      '<p>Horas hombre</p><p class="cifra">' + fmt(l.hh) + '</p>';
     app.innerHTML =
       barra('Inicio', 'p1') +
       '<div class="screen">' +
@@ -725,24 +1070,29 @@
         (ok
           ? '<div class="tarjeta"><h2>Checklist enviado</h2>' +
               '<p>Estado: <span class="estado-ok">Enviado ✓</span></p>' +
-              '<p>Folio: <strong>' + esc(l.folio) + '</strong></p>' +
-              '<p>Horas hombre</p><p class="cifra">' + fmt(l.hh) + '</p>' +
-              '<p>' + esc(l.equipo) + '</p></div>' +
+              '<p>Folio: <strong>' + esc(l.folio) + '</strong></p>' + resumen + '</div>' +
             '<p class="ayuda">El programador ya lo ve en su bandeja.</p>'
           : '<div class="tarjeta alerta"><h2>Checklist guardado</h2>' +
               '<p>Estado: <span class="estado-pend">Pendiente de envío</span></p>' +
               '<p class="estado-pend">Se enviará al recuperar señal</p>' +
               '<p>Quedó guardado en este teléfono: no se pierde si cierras la aplicación.</p>' +
-              (l.aviso ? '<p>' + esc(l.aviso) + ' Se reintentará cuando haya conexión.</p>' : '') +
-              '<p>Horas hombre</p><p class="cifra">' + fmt(l.hh) + '</p>' +
-              '<p>' + esc(l.equipo) + '</p></div>' +
+              (l.aviso ? '<p>' + esc(l.aviso) + ' Se reintentará cuando haya conexión.</p>' : '') + resumen + '</div>' +
             '<p class="ayuda">Puedes abrir un checklist nuevo. Si hace falta avisar ya, usa la radio como siempre.</p>') +
+        '<div id="horas-p4"></div>' +
         '<div class="acciones"><button type="button" class="btn-primario" id="nuevo">Nuevo checklist</button>' +
+          '<button type="button" class="btn-sec" id="doc-p4">Ver documento para imprimir</button>' +
           '<button type="button" class="btn-sec" data-go="lista">Ver mis checklists</button></div>' +
       '</div>';
     $('#nuevo').addEventListener('click', function () {
       S.draft = nuevoBorrador(); S.last = null; S.firmado = false; go('p1');
     });
+    $('#doc-p4').addEventListener('click', function () { abrirDocumento(regAVista(S.last)); });
+    function horas() {
+      var c = document.getElementById('horas-p4');
+      if (c) c.innerHTML = tarjetaHoras(l.fecha, l.turno, minutosTurno(l.fecha, l.turno), 'Llevas en el turno');
+    }
+    horas();
+    cargarMios().then(horas);
   }
 
   /* ---------- Lista: «Mis checklists» (supervisor) o «Bandeja» (programador y planificador) ---------- */
@@ -759,6 +1109,7 @@
       S.lista = r.ok
         ? { estado: 'ok', datos: (r.datos.checklists || []).map(aVista), status: r.status, mensaje: '' }
         : { estado: 'error', datos: [], status: r.status, mensaje: mensajeDe(r, 'No pudimos cargar la lista.') };
+      if (r.ok && esSupervisor()) S.mios = { estado: 'ok', datos: S.lista.datos };
       vistaLista(); reengancharIr();
     });
   }
@@ -776,7 +1127,7 @@
       var lista = L.datos.filter(function (c) {
         return (S.filtroEstado === 'todos' || c.estado === S.filtroEstado) &&
                (S.filtroTurno === 'todos' || c.turno === S.filtroTurno) &&
-               (S.filtroEquipo === 'todos' || c.equipo === S.filtroEquipo);
+               (S.filtroArea === 'todos' || c.area === S.filtroArea);
       });
       if (!L.datos.length) {
         cuerpo = sup
@@ -791,48 +1142,56 @@
           '<ul class="lista">' + lista.map(tarjetaChecklist).join('') + '</ul>';
       }
     }
-    var equipos = [];
-    L.datos.forEach(function (c) { if (equipos.indexOf(c.equipo) < 0) equipos.push(c.equipo); });
+    var areas = [];
+    L.datos.forEach(function (c) { if (areas.indexOf(c.area) < 0) areas.push(c.area); });
     function sel(id, etiqueta, valores, actual, nombres) {
       return '<div class="campo"><label for="' + id + '">' + etiqueta + '</label><select id="' + id + '">' +
         valores.map(function (v) { return '<option value="' + esc(v) + '"' + (actual === v ? ' selected' : '') + '>' + esc((nombres && nombres[v]) || v) + '</option>'; }).join('') +
         '</select></div>';
     }
+    var fT = fechaTurnoAhora(), tT = turnoAhora();
     app.innerHTML =
       '<header class="topbar"><span class="marca">ReporteMtto</span></header>' +
       '<div class="screen">' +
         '<div><p class="paso">' + esc(U().cargo) + '</p><h1>' + titulo + '</h1></div>' +
+        (sup && L.estado === 'ok' ? tarjetaHoras(fT, tT, minutosTurno(fT, tT), 'Turno actual') : '') +
         (sup ? '<p class="ayuda">Solo ves los checklists que enviaste tú.</p>' : '') +
         (S.pendientes.length ? '<div id="aviso-pend" role="status"></div>' : '') +
         '<div class="filtros">' +
           sel('f-estado', 'Estado', ['todos', 'enviado', 'recibido', 'anulado'], S.filtroEstado, { todos: 'Todos', enviado: 'Enviado', recibido: 'Recibido', anulado: 'Anulado' }) +
           sel('f-turno', 'Turno', ['todos', 'día', 'noche'], S.filtroTurno, { todos: 'Todos' }) +
-          sel('f-equipo', 'Equipo', ['todos'].concat(equipos), S.filtroEquipo, { todos: 'Todos' }) +
+          sel('f-area', 'Área', ['todos'].concat(areas), S.filtroArea, { todos: 'Todas' }) +
         '</div>' +
         cuerpo +
       '</div>';
     function redibujar() { vistaLista(); reengancharIr(); }
     $('#f-estado').addEventListener('change', function (e) { S.filtroEstado = e.target.value; redibujar(); });
     $('#f-turno').addEventListener('change', function (e) { S.filtroTurno = e.target.value; redibujar(); });
-    $('#f-equipo').addEventListener('change', function (e) { S.filtroEquipo = e.target.value; redibujar(); });
+    $('#f-area').addEventListener('change', function (e) { S.filtroArea = e.target.value; redibujar(); });
     var rf = $('#reset-filtros');
-    if (rf) rf.addEventListener('click', function () { S.filtroEstado = 'todos'; S.filtroTurno = 'todos'; S.filtroEquipo = 'todos'; redibujar(); });
+    if (rf) rf.addEventListener('click', function () { S.filtroEstado = 'todos'; S.filtroTurno = 'todos'; S.filtroArea = 'todos'; redibujar(); });
     var rt = $('#reintentar');
     if (rt) rt.addEventListener('click', function () { cargarLista(); });
     pintarAvisoPendientes();
   }
 
+  function resumenOt(c) {
+    var n = c.acts.length, con = c.acts.filter(function (a) { return a.n_ot; }).length;
+    if (n === 1) return 'N° OT SAP: ' + (c.acts[0].n_ot ? esc(c.acts[0].n_ot) : '(vacío)');
+    return 'N° OT SAP: ' + con + ' de ' + n + (con === n ? ' completos' : ' completos (faltan ' + (n - con) + ')');
+  }
   function tarjetaChecklist(c) {
     return '<li class="tarjeta' + (c.estado === 'anulado' ? ' anulado' : '') + '">' +
-      '<h2>Folio ' + esc(c.id) + ' · ' + esc(c.equipo) + '</h2>' +
-      '<p>' + esc(c.fecha) + ' · turno ' + esc(c.turno) + (esSupervisor() ? '' : ' · ' + esc(c.autor || 'sin autor (prueba anterior)')) + '</p>' +
+      '<h2>Folio ' + esc(c.id) + ' · ' + esc(c.area) + '</h2>' +
+      '<p>' + esc(c.equipo) + ' · ' + c.acts.length + (c.acts.length === 1 ? ' actividad' : ' actividades') + '</p>' +
+      '<p>' + fmtFecha(c.fecha) + ' · turno ' + esc(c.turno) + (esSupervisor() ? '' : ' · ' + esc(c.autor || 'sin autor (prueba anterior)')) + '</p>' +
       '<p>Estado: ' + etiquetaEstado(c.estado) + '</p>' +
-      '<p>N° OT SAP: ' + (c.n_ot ? esc(c.n_ot) : '(vacío)') + ' · Horas hombre: ' + fmt(c.hh) + '</p>' +
+      '<p>' + resumenOt(c) + ' · Horas hombre: ' + fmt(c.hh) + '</p>' +
       '<div class="card-botones"><a class="btn-sec" href="#/ver/' + esc(c.id) + '">Ver detalle</a></div>' +
       '</li>';
   }
 
-  /* ---------- Detalle de un checklist (#/ver/N): consultar, recibir, editar OT y anular ---------- */
+  /* ---------- Detalle de un checklist (#/ver/N): consultar, recibir, editar OT, anular e imprimir ---------- */
   function cargarDetalle() {
     var id = partes()[1] || '';
     S.detalle = { estado: 'cargando', dato: null, status: 0, mensaje: '' };
@@ -881,32 +1240,49 @@
         '<p class="ayuda">No se borró: queda guardado para saber qué se anuló y por qué.</p>' : '') +
       '</div>' +
       '<table class="doc-tabla"><tbody>' +
-        fila('Área', esc(c.area)) + fila('Equipo', esc(c.equipo)) + fila('Equipo de la actividad', esc(c.equipoAct)) +
-        fila('Fecha turno', esc(c.fecha) + ' · ' + esc(c.turno)) + fila('Hora inicio y término', esc(c.inicio) + ' a ' + esc(c.termino)) +
-        fila('Detalle realizado', esc(c.detalle)) + fila('Observaciones', c.obs ? esc(c.obs) : '—') +
-        fila('N° OT SAP', c.n_ot ? esc(c.n_ot) : '(vacío)') +
+        fila('Área', esc(c.area)) + fila('Equipo', esc(c.equipo)) +
+        fila('Fecha turno', fmtFecha(c.fecha) + ' · ' + esc(c.turno)) +
+        fila('Quien entrega', esc(c.autor || 'sin autor (prueba anterior)') + ' · ' + esc(c.cargo)) +
+        fila('Firma', c.firma ? '<img class="firma-img" src="' + esc(c.firma) + '" alt="Firma de quien entrega">' : '<span class="ayuda">Sin firma guardada (checklist anterior a esta versión).</span>') +
+        fila('Enviado', esc(fechaHora(c.creadoEn))) +
+      '</tbody></table>' +
+      '<h2 class="sub-titulo">Actividades (' + c.acts.length + ')</h2>' +
+      '<ol class="lista act-lista">' + c.acts.map(function (a) {
+        return '<li class="tarjeta act-ficha"><strong>Actividad ' + a.n + ' · ' + esc(a.inicio) + ' a ' + esc(a.termino) + '</strong>' +
+          '<p>' + esc(a.equipo) + ' · ' + esc(a.sub) + '</p>' +
+          '<p class="detalle-txt">' + esc(a.detalle) + '</p>' +
+          '<p>N° OT SAP: ' + (a.n_ot ? esc(a.n_ot) : '(vacío)') + '</p></li>';
+      }).join('') + '</ol>' +
+      '<table class="doc-tabla"><tbody>' +
+        fila('Observaciones', c.obs ? esc(c.obs) : '—') +
+        fila('Duración de las actividades', fmtHM(c.dur || 0)) +
         fila('Trabajadores · traslado · espera', esc(c.trab) + ' · ' + esc(c.traslado) + ' min · ' + esc(c.espera) + ' min') +
         fila('Horas hombre', fmt(c.hh)) +
-        fila('Quien entrega', esc(c.autor || 'sin autor (prueba anterior)') + ' · ' + esc(c.cargo)) +
-        fila('Enviado', esc(fechaHora(c.creadoEn))) +
       '</tbody></table>';
   }
 
   // Botones según el rol. Ocultarlos no es el permiso: si alguien manda la acción igual, el servidor y la base la rechazan.
+  function camposOt(c) {
+    if (c.acts.some(function (a) { return !a.id; })) {
+      return '<p class="ayuda">Este checklist se creó con la versión anterior y su N° de OT todavía no se puede editar aquí. ' +
+        'El administrador debe volver a ejecutar <code>supabase/schema.sql</code> en Supabase (no borra nada).</p>';
+    }
+    return c.acts.map(function (a) {
+      return '<div class="campo"><label for="ot-' + a.id + '">Actividad ' + a.n + ' · ' + esc(a.sub) + ' <span class="opc">(N° OT SAP)</span></label>' +
+        '<input type="text" inputmode="numeric" maxlength="9" id="ot-' + a.id + '" data-act="' + a.id + '" aria-describedby="err-ot-' + a.id + '" value="' + esc(a.n_ot) + '" placeholder="Ej: 111254880">' +
+        campoErr('ot-' + a.id) + '</div>';
+    }).join('');
+  }
   function accionesDetalle(c) {
     var u = U(), h = '<p class="err" id="err-accion" role="alert"></p>';
     var prog = u.rol === 'programador';
     var supPropio = esSupervisor() && c.creadoPor === u.id;
     if (prog && c.estado === 'enviado') {
-      h += '<div class="tarjeta"><h2>Recibir</h2>' +
-        '<div class="campo"><label for="ot-input">N° OT SAP <span class="opc">(complétalo si falta)</span></label>' +
-        '<input type="text" inputmode="numeric" maxlength="9" id="ot-input" aria-describedby="err-ot" value="' + esc(c.n_ot) + '" placeholder="Ej: 111254880">' + campoErr('ot') + '</div>' +
-        '<button type="button" class="btn-primario" id="recibir">Marcar como recibido</button></div>';
+      h += '<div class="tarjeta"><h2>Recibir</h2><p class="ayuda">Completa o corrige el N° de OT de cada actividad si falta.</p>' +
+        camposOt(c) + '<button type="button" class="btn-primario" id="recibir">Marcar como recibido</button></div>';
     }
     if (prog && c.estado === 'recibido') {
-      h += '<div class="tarjeta"><h2>N° OT SAP</h2>' +
-        '<div class="campo"><label for="ot-input">N° OT SAP</label>' +
-        '<input type="text" inputmode="numeric" maxlength="9" id="ot-input" aria-describedby="err-ot" value="' + esc(c.n_ot) + '" placeholder="Ej: 111254880">' + campoErr('ot') + '</div>' +
+      h += '<div class="tarjeta"><h2>N° OT SAP</h2>' + camposOt(c) +
         '<button type="button" class="btn-sec" id="guardar-ot">Guardar N° de OT</button></div>';
     }
     if ((prog && c.estado !== 'anulado') || (supPropio && c.estado === 'enviado')) {
@@ -917,13 +1293,13 @@
         '<button type="button" class="btn-sec peligro" id="anular">Anular</button></details>';
     }
     if (supPropio && c.estado === 'recibido') h += '<p class="ayuda">El programador ya lo recibió. Si hay que anularlo, pídeselo a él.</p>';
-    if (u.rol === 'planificador') h += '<p class="ayuda">Tu rol solo permite consultar.</p>';
-    if (!esSupervisor()) h += '<div class="acciones"><button type="button" class="btn-sec" id="descargar">Ver documento</button></div>';
+    if (u.rol === 'planificador') h += '<p class="ayuda">Tu rol solo permite consultar e imprimir.</p>';
+    h += '<div class="acciones"><button type="button" class="btn-sec" id="descargar">Ver documento para imprimir o guardar PDF</button></div>';
     return h;
   }
 
   function engancharAcciones(c) {
-    function accion(boton, cuerpo, campoErrId, input, exito) {
+    function accion(boton, cuerpo, exito) {
       if (S.ocupado) return;
       $('#err-accion').textContent = '';
       if (!S.senal) { $('#err-accion').textContent = '⚠ No hay señal. Lo que escribiste sigue aquí: reintenta cuando vuelva.'; return; }
@@ -934,81 +1310,351 @@
         if (r.ok) { toast(exito); S.detalle = { estado: 'ok', dato: aVista(r.datos.checklist), status: 200, mensaje: '' }; vistaVer(); reengancharIr(); return; }
         if (r.status === 401) { irALogin('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
         boton.disabled = false; boton.textContent = txt; boton.removeAttribute('aria-busy');
-        var errores = (r.datos && r.datos.errores) || {};
-        if (r.status === 400 && campoErrId && (errores.n_ot || errores.motivo)) {
-          mostrarErr('err-' + campoErrId, errores.n_ot || errores.motivo, input); if (input) input.focus();
-        } else {
-          $('#err-accion').textContent = '⚠ ' + mensajeDe(r, 'No se pudo guardar el cambio.') + ' Lo que escribiste sigue aquí.';
+        var errores = (r.datos && r.datos.errores) || {}, marcado = false;
+        if (r.status === 400) {
+          Object.keys(errores).forEach(function (k) {
+            var m = /^ot_(\d+)$/.exec(k);
+            if (m) { var inp = document.getElementById('ot-' + m[1]); mostrarErr('err-ot-' + m[1], errores[k], inp); if (!marcado && inp) inp.focus(); marcado = true; }
+            if (k === 'motivo') { mostrarErr('err-motivo', errores.motivo, $('#motivo')); $('#motivo').focus(); marcado = true; }
+          });
         }
+        if (!marcado) $('#err-accion').textContent = '⚠ ' + mensajeDe(r, 'No se pudo guardar el cambio.') + ' Lo que escribiste sigue aquí.';
       });
     }
+    // Lee los N° de OT de la pantalla; devuelve null si alguno está mal (y lo marca).
+    function leerOts(soloCambios) {
+      var ots = {}, malo = null;
+      $$('[data-act]').forEach(function (inp) {
+        var v = inp.value.trim(), id = inp.getAttribute('data-act');
+        var antes = (c.acts.filter(function (a) { return String(a.id) === id; })[0] || {}).n_ot || '';
+        if (v && !/^\d{9}$/.test(v)) { mostrarErr('err-ot-' + id, 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo o déjalo vacío.', inp); if (!malo) malo = inp; return; }
+        mostrarErr('err-ot-' + id, '', inp);
+        if (!soloCambios || v !== antes) ots[id] = v;
+      });
+      if (malo) { malo.focus(); return null; }
+      return ots;
+    }
+    $$('[data-act]').forEach(function (inp) { inp.addEventListener('input', function () { mostrarErr('err-ot-' + inp.getAttribute('data-act'), '', inp); }); });
     var bRec = $('#recibir');
     if (bRec) bRec.addEventListener('click', function () {
-      var inp = $('#ot-input'), v = inp.value.trim();
-      if (v && !/^\d{9}$/.test(v)) { mostrarErr('err-ot', 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo o déjalo vacío.', inp); inp.focus(); return; }
-      accion(bRec, v ? { accion: 'recibir', n_ot: v } : { accion: 'recibir' }, 'ot', inp, 'Checklist recibido.');
+      var ots = leerOts(true); if (!ots) return;
+      accion(bRec, { accion: 'recibir', ots: ots }, 'Checklist recibido.');
     });
     var bOt = $('#guardar-ot');
     if (bOt) bOt.addEventListener('click', function () {
-      var inp = $('#ot-input'), v = inp.value.trim();
-      if (!/^\d{9}$/.test(v)) { mostrarErr('err-ot', 'El N° de OT tiene 9 dígitos, por ejemplo 111254880. Corrígelo.', inp); inp.focus(); return; }
-      accion(bOt, { accion: 'editar_ot', n_ot: v }, 'ot', inp, 'N° de OT actualizado.');
+      var ots = leerOts(true); if (!ots) return;
+      if (!Object.keys(ots).length) { $('#err-accion').textContent = '⚠ No cambiaste ningún N° de OT.'; return; }
+      accion(bOt, { accion: 'editar_ot', ots: ots }, 'N° de OT guardado.');
     });
     var bAn = $('#anular');
     if (bAn) bAn.addEventListener('click', function () {
       var inp = $('#motivo'), v = inp.value.trim();
       if (v.length < 5) { mostrarErr('err-motivo', 'Escribe el motivo de la anulación (al menos 5 caracteres), por ejemplo «Lo envié dos veces».', inp); inp.focus(); return; }
-      accion(bAn, { accion: 'anular', motivo: v }, 'motivo', inp, 'Checklist anulado.');
+      accion(bAn, { accion: 'anular', motivo: v }, 'Checklist anulado. Queda guardado con su motivo.');
     });
-    ['ot-input', 'motivo'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) el.addEventListener('input', function () { mostrarErr('err-' + (id === 'motivo' ? 'motivo' : 'ot'), '', el); });
-    });
+    var m = $('#motivo');
+    if (m) m.addEventListener('input', function () { mostrarErr('err-motivo', '', m); });
     var bDoc = $('#descargar');
     if (bDoc) bDoc.addEventListener('click', function () { abrirDocumento(c); });
   }
 
-  /* ---------- Diálogo y documento simulado (réplica de la hoja oficial) ---------- */
+  /* ---------- Diálogo ---------- */
   var dlg = document.getElementById('doc-dialog');
   function abrirDialogo(html) {
     dlg.innerHTML = html;
     if (!dlg.open) dlg.showModal();
   }
+
+  /* ---------- Documento en el formato oficial (tamaño carta, «Hoja X de Y») ----------
+     Réplica del «Check list entrega trabajos de mantenimiento» validado por el mandante. Cada hoja repite la
+     cabecera y lleva las líneas de actividad que caben; si no caben, siguen en la hoja siguiente.
+     Se imprime con el navegador: desde el teléfono, una impresora de la red o «Guardar como PDF». */
+  var ALTO_TABLA = 98.7;    // mm de la tabla de actividades en una hoja (21 líneas de 4,7 mm, como el formato)
+  var ALTO_VACIA = 4.7;     // mm de una línea vacía
+  var LINEA = 4.2;          // mm de cada renglón de texto dentro de una línea (letra de 9 pt)
+  var RELLENO = 1.2;        // mm de relleno y borde de cada línea
+  var ALTO_OBS = 14;        // mm del recuadro de observaciones (crece si el texto es largo)
+  var ANCHO_OBS = 196 - 3.6;   // ancho útil (mm) del recuadro de observaciones
+  var COL_EQUIPO = 39.2 - 2.4, COL_DETALLE = 82.3 - 2.4;   // ancho útil (mm) de las columnas que pueden ocupar varios renglones
+  var docEl = document.getElementById('doc-print');
+  var medidor = null;
+
+  // Cuántos renglones ocupa un texto en una columna: se mide con el navegador, con la misma letra del documento.
+  function renglones(txt, anchoMm) {
+    if (!medidor) {
+      medidor = document.createElement('div');
+      medidor.className = 'd-medidor';
+      medidor.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(medidor);
+    }
+    medidor.style.width = anchoMm + 'mm';
+    medidor.textContent = txt || ' ';
+    var mm = medidor.getBoundingClientRect().height / (96 / 25.4);
+    return Math.max(1, Math.round(mm / LINEA));
+  }
+  // Corta un texto en trozos que quepan en «max» renglones (por palabras).
+  function trozos(txt, max) {
+    var res = [], resto = String(txt || '').trim();
+    while (renglones(resto, COL_DETALLE) > max) {
+      var palabras = resto.split(/(\s+)/), lo = 1, hi = palabras.length, mejor = 1;
+      while (lo <= hi) {                         // búsqueda binaria de cuántas palabras caben
+        var mid = (lo + hi) >> 1;
+        if (renglones(palabras.slice(0, mid).join(''), COL_DETALLE) <= max) { mejor = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      res.push(palabras.slice(0, mejor).join('').trim());
+      resto = palabras.slice(mejor).join('').trim();
+    }
+    res.push(resto);
+    return res;
+  }
+  function paginar(c) {
+    var varios = equiposUnicos(c.acts).length > 1;
+    var maxRenglones = Math.floor((ALTO_TABLA - RELLENO) / LINEA) - 1;
+    var filas = [];
+    c.acts.forEach(function (a) {
+      var eq = varios ? a.equipo + ' – ' + a.sub : a.sub;
+      var rEq = renglones(eq, COL_EQUIPO);
+      trozos(a.detalle, maxRenglones).forEach(function (t, i) {
+        var txt = i ? '(continuación) ' + t : t;
+        var lin = Math.max(rEq, renglones(txt, COL_DETALLE));
+        filas.push({ n: a.n, eq: eq, txt: txt, ini: i ? '' : a.inicio, fin: i ? '' : a.termino, ot: i ? '' : (a.n_ot || ''),
+          dur: i ? 0 : ((a.inicio && a.termino) ? duracion(a.inicio, a.termino) : 0),
+          alto: Math.max(ALTO_VACIA, lin * LINEA + RELLENO) });
+      });
+    });
+    var hojas = [[]], usado = 0;
+    filas.forEach(function (f) {
+      if (usado + f.alto > ALTO_TABLA && hojas[hojas.length - 1].length) { hojas.push([]); usado = 0; }
+      hojas[hojas.length - 1].push(f); usado += f.alto;
+    });
+    // Observaciones largas: su recuadro (en la última hoja) crece y la tabla de esa hoja se achica lo mismo.
+    // Si las líneas de la última hoja ya no caben, las observaciones pasan a una hoja más.
+    c._obsAlto = Math.max(ALTO_OBS, renglonesObs(c.obs) * LINEA + 3);
+    var extra = c._obsAlto - ALTO_OBS;
+    var ult = hojas[hojas.length - 1];
+    if (ult.reduce(function (s2, f) { return s2 + f.alto; }, 0) + extra > ALTO_TABLA) hojas.push([]);
+    return hojas;
+  }
+  function renglonesObs(txt) {
+    if (!String(txt || '').trim()) return 0;
+    renglones('', 1);   // crea el medidor
+    medidor.style.width = ANCHO_OBS + 'mm';
+    medidor.textContent = txt;
+    return Math.round(medidor.getBoundingClientRect().height / (96 / 25.4) / LINEA);
+  }
+  function hojaHtml(c, filas, n, total) {
+    var ultima = n === total;
+    var usado = filas.reduce(function (s, f) { return s + f.alto; }, 0);
+    var cuerpo = filas.map(function (f) {
+      return '<tr style="height:' + f.alto.toFixed(2) + 'mm"><td class="c">' + esc(f.n) + '</td><td>' + esc(f.eq) + '</td><td class="det">' + esc(f.txt) +
+        '</td><td class="c">' + esc(f.ini) + '</td><td class="c">' + esc(f.fin) + '</td><td class="c">' + esc(f.ot) + '</td></tr>';
+    }).join('');
+    // Líneas vacías hasta completar la tabla, como en la hoja impresa (la última toma lo que sobra).
+    var altoTabla = ultima ? ALTO_TABLA - (c._obsAlto - ALTO_OBS) : ALTO_TABLA;
+    var vacias = Math.max(0, Math.floor((altoTabla - usado) / ALTO_VACIA + 1e-6)), resto = Math.max(0, altoTabla - usado - vacias * ALTO_VACIA);
+    for (var i = 0; i < vacias; i++) cuerpo += '<tr style="height:' + (ALTO_VACIA + (i === vacias - 1 ? resto : 0)).toFixed(2) + 'mm"><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    var sigue = ultima ? '' : 'Continúa en la hoja ' + (n + 1);
+    // Recuadro con su etiqueta: «pos» = [dónde parte la etiqueta, qué ancho tiene], en % del recuadro, medidos sobre la hoja oficial.
+    function caja(etq, valor, pos, cls) {
+      return '<div class="d-caja ' + (cls || '') + '"><span class="d-etq" style="left:' + pos[0] + '%;width:' + pos[1] + '%">' + etq + '</span>' +
+        '<div class="d-val' + (String(valor).replace(/<[^>]*>/g, '').length > 40 ? ' chico' : '') + '">' + valor + '</div></div>';
+    }
+    return '<section class="hoja" aria-label="Hoja ' + n + ' de ' + total + '">' +
+      // Logo de la empresa (el mismo del formato oficial). Si la empresa no tiene logo cargado, va su nombre.
+      '<div class="d-top">' + (/sigma/i.test(c.empresa || 'Sigma')
+        ? '<img class="d-logo" src="img/logo-sigma.jpg" alt="Sigma">'
+        : '<span class="d-marca">' + esc(c.empresa) + '</span>') +
+        '<span class="d-hoja">Hoja ' + n + ' de ' + total + (c.id ? ' · Folio ' + esc(c.id) : ' · Pendiente de envío') + '</span></div>' +
+      '<div class="d-barra titulo">CHECK LIST ENTREGA TRABAJOS DE MANTENIMIENTO</div>' +
+      '<div class="d-fila f3">' + caja('ÁREA', esc(c.area), [2, 26]) + caja('EQUIPO', esc(c.equipo), [6, 40]) +
+        caja('FECHA TURNO', fmtFecha(c.fecha) + ' · ' + esc(c.turno), [10, 44]) + '</div>' +
+      '<div class="d-fila f4">' + caja('NOMBRE QUIEN ENTREGA', esc(c.autor || ''), [2, 70]) + caja('CARGO', esc(c.cargo || ''), [4, 53]) +
+        caja('EMPRESA', esc(c.empresa || ''), [5, 53]) + caja('FIRMA', c.firma ? '<img src="' + esc(c.firma) + '" alt="Firma">' : '', [2, 95], 'firma') + '</div>' +
+      '<div class="d-fila f4">' + caja('NOMBRE QUIEN RECIBE', '', [2, 70]) + caja('CARGO / SAP', '', [4, 53]) + caja('EMPRESA', '', [5, 53]) +
+        caja('FIRMA', '', [2, 95], 'firma') + '</div>' +
+      '<div class="d-barra grande">EVALUACIÓN DE LAS ACTIVIDADES EJECUTADAS</div>' +
+      '<table class="d-tabla"><colgroup><col style="width:7%"><col style="width:20%"><col style="width:42%"><col style="width:9%"><col style="width:9%"><col style="width:13%"></colgroup>' +
+        '<thead><tr><th>N°</th><th>EQUIPO</th><th>DETALLE REALIZADO</th><th>HORA INICIO</th><th>HORA TÉRMINO</th><th>N° OT SAP</th></tr></thead>' +
+        '<tbody>' + cuerpo + '</tbody></table>' +
+      '<div class="d-barra mayor">OBSERVACIONES DETECTADAS DURANTE RECEPCIÓN DE ACTIVIDADES</div>' +
+      '<div class="d-obs" style="height:' + (ultima ? c._obsAlto : ALTO_OBS) + 'mm">' + (ultima ? esc(c.obs) : '<em>' + sigue + '</em>') + '</div>' +
+      '<div class="d-ind"><div class="d-ind-t">INDICACIONES FINALES</div><ul>' +
+        '<li>Check list debe ser completado en terreno</li>' +
+        '<li>Check list debe ser escaneado y adjuntado en cierre técnico de OT (SAP)</li>' +
+        '<li>Check list debe ser entregado en físico a Ingeniero de Confiabilidad para análisis del trabajo</li></ul></div>' +
+      '<div class="d-barra chica">REGISTRO DE PARTICIPANTES Y HORAS UTILIZADAS EN LA ACTIVIDAD</div>' +
+      '<div class="d-fila f4 d-reg">' +
+        // Cada hoja lleva la duración de SUS actividades; si hay varias hojas, también el total del checklist.
+        // Traslado, bloqueo y trabajadores son del checklist completo y se repiten en cada hoja.
+        caja('DURACIÓN ACTIVIDAD', (filas.length && filas.every(function (f) { return !f.ini; })
+            ? '—<span class="d-total">Continúa la actividad ' + esc(filas[0].n) + '</span>'   // hoja con solo la continuación de un detalle largo
+            : fmtHM(filas.reduce(function (t, f) { return t + f.dur; }, 0))) +
+          (total > 1 ? '<span class="d-total">Total del checklist: ' + fmtHM(c.dur || 0) + '</span>' : ''), [3, 85]) +
+        caja('TIEMPO TRASLADO', esc(c.traslado) + ' min', [12, 76]) +
+        caja('TIEMPO ESPERA BLOQUEO', esc(c.espera) + ' min', [12, 76]) +
+        caja('N° TRABAJADORES', esc(c.trab), [12, 76]) + '</div>' +
+      '</section>';
+  }
   function abrirDocumento(c) {
-    var dur = (c.inicio && c.termino) ? duracion(c.inicio, c.termino) + ' min' : '—';
-    abrirDialogo(
-      '<h2 id="doc-title">CHECK LIST ENTREGA TRABAJOS DE MANTENIMIENTO</h2>' +
-      '<p>Vista previa simulada del documento en el formato oficial.</p>' +
-      '<table class="doc-tabla"><tbody>' +
-        '<tr><th scope="row">Área</th><td>' + esc(c.area) + '</td></tr>' +
-        '<tr><th scope="row">Equipo</th><td>' + esc(c.equipo) + '</td></tr>' +
-        '<tr><th scope="row">Fecha turno</th><td>' + esc(c.fecha) + ' · ' + esc(c.turno) + '</td></tr>' +
-        '<tr><th scope="row">Nombre quien entrega</th><td>' + esc(c.autor || '(sin autor: prueba anterior)') + '</td></tr>' +
-        '<tr><th scope="row">Cargo</th><td>' + esc(c.cargo) + '</td></tr>' +
-        '<tr><th scope="row">Empresa</th><td>' + esc(c.empresa || '—') + '</td></tr>' +
-        '<tr><th scope="row">Firma</th><td>Firmado ✓</td></tr>' +
-      '</tbody></table>' +
-      '<p class="doc-sub">Evaluación de las actividades ejecutadas</p>' +
-      '<table class="doc-tabla"><tbody>' +
-        '<tr><th scope="row">N°</th><td>1</td></tr>' +
-        '<tr><th scope="row">Equipo</th><td>' + esc(c.equipoAct) + '</td></tr>' +
-        '<tr><th scope="row">Detalle realizado</th><td>' + esc(c.detalle) + '</td></tr>' +
-        '<tr><th scope="row">Hora inicio</th><td>' + esc(c.inicio) + '</td></tr>' +
-        '<tr><th scope="row">Hora término</th><td>' + esc(c.termino) + '</td></tr>' +
-        '<tr><th scope="row">N° OT SAP</th><td>' + (c.n_ot ? esc(c.n_ot) : '(vacío)') + '</td></tr>' +
-      '</tbody></table>' +
-      '<p class="doc-sub">Observaciones detectadas durante recepción de actividades</p>' +
-      '<p class="doc-caja">' + (c.obs ? esc(c.obs) : '&nbsp;') + '</p>' +
-      '<p class="doc-sub">Registro de participantes y horas utilizadas en la actividad</p>' +
-      '<table class="doc-tabla"><tbody>' +
-        '<tr><th scope="row">Duración actividad</th><td>' + dur + '</td></tr>' +
-        '<tr><th scope="row">Tiempo traslado</th><td>' + esc(c.traslado) + ' min</td></tr>' +
-        '<tr><th scope="row">Tiempo espera bloqueo</th><td>' + esc(c.espera) + ' min</td></tr>' +
-        '<tr><th scope="row">N° trabajadores</th><td>' + esc(c.trab) + '</td></tr>' +
-      '</tbody></table>' +
-      '<div class="doc-firmas"><div>Nombre, cargo, empresa y firma de quien recibe<br>(se completa en papel)</div></div>' +
-      '<div class="acciones"><button type="button" class="btn-primario" id="dlg-cerrar">Cerrar</button></div>');
-    $('#dlg-cerrar', dlg).addEventListener('click', function () { dlg.close(); });
+    var hojas = paginar(c);
+    var html = hojas.map(function (f, i) { return '<div class="hoja-wrap">' + hojaHtml(c, f, i + 1, hojas.length) + '</div>'; }).join('');
+    docEl.innerHTML =
+      '<div class="doc-barra no-print">' +
+        '<button type="button" class="btn-sec" id="doc-cerrar">‹ Cerrar</button>' +
+        '<button type="button" class="btn-primario" id="doc-imprimir">Imprimir o guardar PDF</button>' +
+        '<p class="ayuda">' + hojas.length + (hojas.length === 1 ? ' hoja' : ' hojas') + ' tamaño carta. En el teléfono, elige una impresora o «Guardar como PDF».' +
+          (c.estado === 'anulado' ? ' <strong>Este checklist está anulado.</strong>' : '') + '</p>' +
+      '</div>' + html;
+    docEl.hidden = false;
+    document.body.classList.add('con-doc');
+    escalarHojas();
+    ctl('doc-cerrar').onclick = cerrarDocumento;
+    ctl('doc-imprimir').onclick = function () { window.print(); };
+    ctl('doc-cerrar').focus();
+  }
+  function escalarHojas() {
+    if (docEl.hidden) return;
+    var ancho = 816;   // 216 mm (carta) a 96 ppp
+    var esc2 = Math.min(1, (window.innerWidth - 16) / ancho);
+    $$('.hoja-wrap', docEl).forEach(function (w) {
+      var h = w.firstChild;
+      h.style.transform = esc2 < 1 ? 'scale(' + esc2 + ')' : '';
+      w.style.height = esc2 < 1 ? (h.offsetHeight * esc2) + 'px' : '';
+      w.style.width = esc2 < 1 ? (ancho * esc2) + 'px' : '';
+    });
+  }
+  function cerrarDocumento() {
+    if (!docEl || docEl.hidden) return;
+    docEl.hidden = true; docEl.innerHTML = '';
+    document.body.classList.remove('con-doc');
+  }
+  window.addEventListener('resize', escalarHojas);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarDocumento(); });
+
+  /* ---------- Catálogo (solo programador): áreas → equipos → sub equipos ---------- */
+  function cargarCatalogoVista() {
+    S.cat.estado = 'cargando'; vistaCatalogo();
+    if (!S.senal) { S.cat = { estado: 'error', mensaje: 'No hay señal. Cuando vuelva, toca «Reintentar».', verQuitados: S.cat.verQuitados }; vistaCatalogo(); return; }
+    pedir('GET', '/api/catalogo').then(function (r) {
+      if (ruta() !== 'catalogo') return;
+      if (r.status === 401) { irALogin('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+      if (r.ok) { guardarCatalogo(r.datos.catalogo || []); S.cat.estado = 'ok'; }
+      else { S.cat.estado = 'error'; S.cat.mensaje = mensajeDe(r, 'No pudimos cargar el catálogo.'); }
+      vistaCatalogo();
+    });
+  }
+  var abiertosCat = {};
+  function vistaCatalogo() {
+    var C = S.cat, cuerpo;
+    if (C.estado === 'cargando' || C.estado === 'nada') cuerpo = '<p class="cargando" role="status" aria-busy="true">Cargando catálogo…</p>';
+    else if (C.estado === 'error') cuerpo = '<div class="banner-error" role="alert"><strong>⚠ No se pudo cargar el catálogo</strong><p>' + esc(C.mensaje) + '</p>' +
+      '<button type="button" class="btn-primario" id="reintentar">Reintentar</button></div>';
+    else {
+      var ver = C.verQuitados;
+      var areas = hijos(null, 'area', ver);
+      cuerpo = '<label class="check"><input type="checkbox" id="ver-quitados"' + (ver ? ' checked' : '') + '> Mostrar también lo quitado</label>' +
+        '<ul class="cat-lista">' + areas.map(function (a) {
+          var eqs = hijos(a.id, 'equipo', ver);
+          return '<li>' + itemCat(a, eqs.length + (eqs.length === 1 ? ' equipo' : ' equipos')) +
+            '<details class="cat-hijos"' + (abiertosCat[a.id] ? ' open' : '') + ' data-abre="' + a.id + '"><summary>Equipos de ' + esc(a.nombre) + '</summary>' +
+            '<ul class="cat-lista">' + eqs.map(function (e) {
+              var subs = hijos(e.id, 'sub', ver);
+              return '<li>' + itemCat(e, subs.length + (subs.length === 1 ? ' sub equipo' : ' sub equipos')) +
+                '<details class="cat-hijos"' + (abiertosCat[e.id] ? ' open' : '') + ' data-abre="' + e.id + '"><summary>Sub equipos de ' + esc(e.nombre) + '</summary>' +
+                '<ul class="cat-lista">' + subs.map(function (s) { return '<li>' + itemCat(s, '') + '</li>'; }).join('') + '</ul>' +
+                formNuevo('sub', e.id, 'Nuevo sub equipo de ' + e.nombre) + '</details></li>';
+            }).join('') + '</ul>' +
+            formNuevo('equipo', a.id, 'Nuevo equipo de ' + a.nombre) + '</details></li>';
+        }).join('') + '</ul>' +
+        formNuevo('area', '', 'Nueva área');
+    }
+    app.innerHTML =
+      '<header class="topbar"><span class="marca">ReporteMtto</span></header>' +
+      '<div class="screen">' +
+        '<div><p class="paso">' + esc(U().cargo) + '</p><h1>Catálogo de equipos</h1></div>' +
+        '<p class="ayuda">Son las listas que ven el supervisor y el capataz al crear un checklist. Quitar algo no lo borra ni cambia los checklists antiguos: solo deja de aparecer en las listas. Si falta algo, el supervisor puede elegir «Otro (escribir)».</p>' +
+        '<p class="err" id="err-cat" role="alert"></p>' + cuerpo + '</div>';
+    reengancharIr();
+    var rt = $('#reintentar');
+    if (rt) rt.addEventListener('click', cargarCatalogoVista);
+    var vq = $('#ver-quitados');
+    if (vq) vq.addEventListener('change', function () { S.cat.verQuitados = vq.checked; vistaCatalogo(); });
+    $$('[data-abre]').forEach(function (d) { d.addEventListener('toggle', function () { abiertosCat[d.getAttribute('data-abre')] = d.open; }); });
+    $$('form[data-nuevo]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var inp = f.querySelector('input'), nombre = inp.value.trim().replace(/\s+/g, ' ');
+        var errEl = f.querySelector('.err');
+        if (!nombre) { errEl.textContent = '⚠ Escribe el nombre.'; inp.focus(); return; }
+        var tipo = f.getAttribute('data-nuevo'), padre = f.getAttribute('data-padre');
+        cambiarCat('POST', '/api/catalogo', { tipo: tipo, padre: padre ? Number(padre) : null, nombre: nombre }, f.querySelector('button'), errEl, function (r) {
+          if (padre) abiertosCat[padre] = true;
+          toast(r.datos.mensaje || 'Agregado.');
+        });
+      });
+      f.querySelector('input').addEventListener('input', function () { f.querySelector('.err').textContent = ''; });
+    });
+    $$('[data-renombrar]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-renombrar');
+        var it = (S.catalogo || []).filter(function (c) { return String(c.id) === id; })[0];
+        if (!it) return;
+        abrirDialogo('<h2 id="doc-title">Renombrar</h2>' +
+          '<p class="ayuda">Los checklists ya enviados conservan el nombre antiguo.</p>' +
+          '<div class="campo"><label for="nuevo-nombre">Nombre *</label><input type="text" id="nuevo-nombre" maxlength="80" value="' + esc(it.nombre) + '">' +
+          '<p class="err" id="err-nuevo-nombre" role="alert"></p></div>' +
+          '<div class="acciones"><button type="button" class="btn-primario" id="dlg-si">Guardar</button>' +
+          '<button type="button" class="btn-sec" id="dlg-no">Cancelar</button></div>');
+        var inp = $('#nuevo-nombre', dlg); inp.focus(); inp.select();
+        $('#dlg-no', dlg).addEventListener('click', function () { dlg.close(); });
+        $('#dlg-si', dlg).addEventListener('click', function () {
+          var v = inp.value.trim().replace(/\s+/g, ' ');
+          if (!v) { $('#err-nuevo-nombre', dlg).textContent = '⚠ Escribe el nombre.'; inp.focus(); return; }
+          if (v === it.nombre) { dlg.close(); return; }
+          cambiarCat('PATCH', '/api/catalogo?id=' + id, { nombre: v }, $('#dlg-si', dlg), $('#err-nuevo-nombre', dlg), function () { dlg.close(); toast('Nombre guardado.'); });
+        });
+      });
+    });
+    $$('[data-activo]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-id'), activar = b.getAttribute('data-activo') === 'si';
+        cambiarCat('PATCH', '/api/catalogo?id=' + id, { activo: activar }, b, $('#err-cat'), function () {
+          toast(activar ? 'Reactivado: vuelve a aparecer en las listas.' : 'Quitado de las listas. Puedes reactivarlo con «Mostrar también lo quitado».');
+        });
+      });
+    });
+  }
+  function itemCat(it, extra) {
+    return '<div class="cat-item' + (it.activo ? '' : ' quitado') + '">' +
+      '<span><strong>' + esc(it.nombre) + '</strong>' + (it.activo ? '' : ' <span class="estado estado-anulado">Quitado</span>') +
+        (extra ? '<br><span class="ayuda">' + extra + '</span>' : '') + '</span>' +
+      '<span class="cat-botones">' +
+        '<button type="button" class="btn-sec" data-renombrar="' + it.id + '" aria-label="Renombrar ' + esc(it.nombre) + '">Renombrar</button>' +
+        (it.activo
+          ? '<button type="button" class="btn-sec peligro" data-id="' + it.id + '" data-activo="no" aria-label="Quitar ' + esc(it.nombre) + '">Quitar</button>'
+          : '<button type="button" class="btn-sec" data-id="' + it.id + '" data-activo="si" aria-label="Reactivar ' + esc(it.nombre) + '">Reactivar</button>') +
+      '</span></div>';
+  }
+  function formNuevo(tipo, padre, etiqueta) {
+    var id = 'nuevo-' + tipo + '-' + (padre || 'raiz');
+    return '<form class="cat-nuevo" data-nuevo="' + tipo + '" data-padre="' + padre + '" novalidate>' +
+      '<label for="' + id + '">' + esc(etiqueta) + '</label>' +
+      '<div class="fila"><input type="text" id="' + id + '" maxlength="80" placeholder="Nombre">' +
+      '<button type="submit" class="btn-sec">Agregar</button></div>' +
+      '<p class="err" role="alert"></p></form>';
+  }
+  function cambiarCat(metodo, url, cuerpo, boton, errEl, exito) {
+    if (S.ocupado) return;
+    if (!S.senal) { errEl.textContent = '⚠ No hay señal. Reintenta cuando vuelva.'; return; }
+    S.ocupado = true;
+    var txt = boton.textContent; boton.disabled = true; boton.textContent = 'Guardando…';
+    pedir(metodo, url, cuerpo).then(function (r) {
+      S.ocupado = false;
+      if (r.status === 401) { irALogin('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+      if (!r.ok) { boton.disabled = false; boton.textContent = txt; errEl.textContent = '⚠ ' + mensajeDe(r, 'No se pudo guardar.'); return; }
+      exito(r);
+      cargarCatalogoVista();
+    });
   }
 
   /* ---------- Controles del prototipo (simulan la señal y un envío alterado) ---------- */
@@ -1016,7 +1662,7 @@
     S.senal = (e.target.value === 'con');
     var r = ruta();
     if (S.senal && S.pendientes.length) { reenviarPendientes(); return; }
-    if (r === 'lista') cargarLista(); else if (r === 'ver') cargarDetalle();
+    if (r === 'lista') cargarLista(); else if (r === 'ver') cargarDetalle(); else if (r === 'catalogo') cargarCatalogoVista();
     else if (r === 'p4') { vistaP4(); reengancharIr(); } else if (r === 'p1') pintarAvisoPendientes();
   });
   ctl('ctl-poc').addEventListener('change', function (e) { S.pocInvalido = (e.target.value === 'invalido'); });
@@ -1032,8 +1678,10 @@
       if (S.sesion.usuario.id !== antes) { cargarPendientes(); render(); }
       return;
     }
+    if (e.key === CLAVE_CAT) { S.catalogo = leerCatalogo(); return; }
     if (S.sesion && e.key === clavePend() && !S.reenviando) {
       S.pendientes = leerPendientes();
+      S.pendientes.forEach(normalizarReg);
       if (ruta() === 'p1' || ruta() === 'lista') pintarAvisoPendientes();
     }
   });
@@ -1041,6 +1689,14 @@
   // Si el teléfono vuelve a tener conexión, se reintenta solo.
   window.addEventListener('online', function () { if (S.senal && S.pendientes.length) reenviarPendientes(); });
 
+  // Los controles de simulación solo aparecen con «?pruebas» en la dirección (por ejemplo …vercel.app/?pruebas#/login).
+  // En el uso normal y en las sesiones con usuarios no se ven: la falta de señal real se detecta sola (el envío falla
+  // y queda pendiente en el teléfono) y no hay un botón que altere el envío.
+  if (!/[?&]pruebas\b/.test(location.search)) {
+    ctl('protobar').hidden = true;
+    ctl('ctl-senal').value = 'con';
+    ctl('ctl-poc').value = 'normal';
+  }
   // Al recargar, el navegador puede recordar lo elegido en los controles (por ejemplo «Sin señal»).
   // La app parte de lo que muestran, para que la pantalla y el comportamiento digan lo mismo.
   S.senal = ctl('ctl-senal').value !== 'sin';
@@ -1048,5 +1704,6 @@
 
   if (S.sesion) cargarPendientes();
   render();
+  if (S.sesion) cargarCatalogo().then(refrescarP1SiVacio);
   if (S.sesion && S.senal && S.pendientes.length) reenviarPendientes();   // pendientes de una visita anterior
 })();

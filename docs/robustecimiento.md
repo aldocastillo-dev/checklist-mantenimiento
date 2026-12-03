@@ -116,3 +116,34 @@ Las corrió Aldo Castillo el **28-11-2026** en la versión publicada en Vercel (
 | Consultar como programador | La «Bandeja» muestra todos los checklists, con el nombre de quien los entregó. **Pasa.** | [captura](img/av8/09-bandeja-programador.png) |
 | Recibir y completar la OT | Folio 24 queda «Recibido ✓», con el N° de OT y la hora. **Pasa.** | [captura](img/av8/10-recibido-folio24.png) |
 | Dar de baja (anular) | Folio 26 queda «Anulado», con fecha y motivo, y «No se borró». **Pasa.** | [captura](img/av8/11-anulado-folio26.png) |
+
+
+## Versión final: reglas nuevas
+
+Mismo criterio que la tabla de arriba: la regla está en el formulario, en el servidor (`src/api/_validar.js`) y en la base (`supabase/schema.sql`).
+
+| Campo | Obligatorio | Tipo | Rango | Mensaje | Capas |
+|---|---|---|---|---|---|
+| Actividades | Sí | lista | de 1 a 20 por checklist | «El reporte debe tener al menos una actividad.» · «Un reporte puede tener hasta 20 actividades. Envía las demás en otro reporte.» | Formulario, servidor y base |
+| Equipo (de cada actividad) | Sí | texto o lista del catálogo | 1 a 80 caracteres | «Actividad N: falta el equipo.» | Formulario, servidor y base |
+| Equipo de la actividad (sub equipo) | Sí | texto o lista del catálogo | 1 a 120 caracteres | «Actividad N: falta el equipo de la actividad (sub equipo).» | Formulario, servidor y base |
+| Detalle, horas y N° OT de cada actividad | Igual que antes, por actividad | | | Los mismos mensajes, con «Actividad N:» delante | Formulario, servidor y base |
+| Firma | Sí en el formulario | imagen PNG | hasta 200 000 caracteres | «La firma no llegó bien. Vuelve a firmar.» | Formulario, servidor y base (los pendientes guardados antes de esta versión llegan sin firma y se aceptan) |
+| Nombre en el catálogo | Sí | texto | 1 a 80 caracteres, sin repetir dentro del mismo padre | «Ya existe «X» en esa lista. Si estaba quitado, reactívalo.» | Formulario, servidor y base |
+
+**Todo o nada.** El checklist y sus actividades se guardan en **una sola operación** de la base (`crear_reporte`). Si una actividad no cumple, no queda guardado nada: ni la cabecera ni las otras actividades. Un checklist sin señal que se envía dos veces sigue guardándose una sola vez (`id_envio`).
+
+**Compatibilidad.** Un pendiente guardado en el teléfono por la versión anterior (una sola actividad, sin firma) se envía igual: el servidor lo convierte en un checklist de una actividad. La prueba automática lo comprueba.
+
+**Controles de simulación.** Los controles «Señal» y «Envío» de las pruebas de arriba siguen en la app, pero desde la versión final solo aparecen con `?pruebas` en la dirección (por ejemplo `…vercel.app/?pruebas#/login`). En el uso normal y en las sesiones con usuarios no se ven. Si falta señal de verdad, el envío falla y el checklist queda pendiente en el teléfono igual que con el control.
+
+**Falla encontrada al probar la vista previa (3-12-2026) y corregida.** Después de enviar, al abrir el documento y tocar «Imprimir», si se volvía atrás desde la pantalla de impresión el navegador llevaba a la pantalla de firma con el checklist todavía cargado, y se podía enviar otra vez: quedaba duplicado. Corrección en tres partes:
+- al enviar, el borrador se vacía;
+- la confirmación reemplaza a la firma en el historial, así que «atrás» ya no llega a la firma;
+- el código de envío (`id_envio`) se crea una vez por checklist y no en cada toque de «Guardar y enviar», así que aunque el mismo checklist llegara dos veces, el servidor guarda uno solo.
+
+La prueba automática ahora vuelve atrás tres veces después de enviar, y comprueba que no aparece la firma y que no hay filas nuevas.
+
+**Avisos que no bloquean:**
+- **Horas del turno:** si no se pudieron cargar los otros checklists del turno (sin señal), la tarjeta dice que la cifra puede ser menor que la real.
+- **Cruces del capataz:** se avisa que dos actividades se cruzan, pero se puede enviar igual (por ejemplo, un reemplazo).

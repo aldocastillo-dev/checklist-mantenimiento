@@ -1,0 +1,59 @@
+# Validación del MVP · ReporteMtto (Avance 9)
+
+Este documento reúne la ronda de validación con usuarios, los hallazgos, la priorización y las mejoras del Avance 9. Las secciones 1 a 6 se completan durante y después de las sesiones (del 7 al 14 de diciembre). Las grabaciones y los consentimientos firmados **no están en el repositorio**: están en la subcarpeta del equipo en la carpeta del curso en Google Drive. Aquí cada persona figura como «Participante N».
+
+## 0. Mejoras hechas antes de la validación (declaradas)
+
+**Qué pasó.** Antes de las sesiones hicimos mejoras que **no salieron de la validación con usuarios**. Salieron del conocimiento del trabajo real dentro del equipo y del formato oficial del mandante:
+- Uno de los integrantes trabaja como **programador de mantenimiento** en la empresa contratista, y recibe estos checklists todos los días.
+- El **formato validado por el mandante** («Check List Entrega Trabajos de Mantenimiento») tiene una tabla de varias actividades, no una sola.
+
+Las dejamos declaradas para que no se confundan con lo que aprendamos en las sesiones: **las mejoras con MoSCoW de la sección 5 son solo las que salgan de la evidencia de las sesiones y de la reunión con quien decide.**
+
+**Por qué antes y no después.** Con el MVP del Avance 8, las sesiones habrían mostrado problemas que el equipo ya conocía:
+- Hoy se reporta **un área con varias actividades por hoja**, y la app solo permitía una actividad por checklist.
+- La firma se dibujaba pero **no se guardaba**, aunque es parte de la historia HU-03.
+- El documento era una vista previa en pantalla, **no se podía imprimir**, aunque es parte de HU-04.
+
+Una sesión que descubre lo que ya sabíamos no aporta información nueva. Preferimos que las sesiones prueben la versión que de verdad se usaría.
+
+| Mejora previa | Origen | Historia que completa | Evidencia |
+|---|---|---|---|
+| **Varias actividades por área:** un checklist es un área (fecha, turno, quién entrega y una firma) con hasta 20 actividades. Cada actividad lleva su equipo, sub equipo, detalle, horario y N° de OT. «+ Añadir otra actividad en esta área» parte a la hora en que terminó la anterior | Formato oficial y trabajo diario del programador | HU-01 | [captura](img/vf/01-dos-actividades.png) |
+| **Firma guardada:** la firma dibujada se guarda como imagen en el checklist y aparece en el detalle y en el documento | Brecha del Avance 8, declarada como limitación | HU-03 | [captura](img/vf/03-documento-oficial.png) |
+| **Documento en el formato oficial:** tamaño carta, con el logo y las medidas de la hoja oficial y «Hoja X de Y» cuando no cabe en una hoja. Se imprime o se guarda como PDF desde el teléfono, y lo puede sacar también quien entrega, no solo el programador | El documento físico sigue siendo obligatorio (se escanea en el cierre técnico de la OT y se entrega a confiabilidad) | HU-04 | [hoja](img/vf/03-documento-oficial.png) · [PDF de 4 hojas](img/vf/06-documento-4-hojas.pdf) |
+| **N° de OT por actividad:** el programador completa o corrige la OT de cada línea al recibir | Cada actividad del formato tiene su propia OT | HU-04 | Prueba automática |
+| **Horas del turno contra la meta:** mientras reporta, la persona ve «Llevas 4 h de 9 h · te faltan 5 h». Cuenta las actividades más la espera de bloqueo; el traslado no se suma | Meta de 9 h por turno de la empresa (12 h − 2 h de traslado − 1 h de colación) | HU-01 | [captura](img/vf/02-horas-del-turno.png) |
+| **Aviso de cruces al capataz:** si dos actividades se cruzan en el horario, se le avisa (no se bloquea). Al supervisor no, porque puede tener varias cuadrillas a la vez | Trabajo diario: el capataz tiene una sola cuadrilla | HU-01 | [captura](img/vf/04-capataz-cruce.png) |
+| **Catálogo editable por el programador:** áreas → equipos → sub equipos. Se pueden agregar, renombrar, quitar y reactivar sin tocar el código. Quitar no borra: los checklists antiguos conservan el nombre | Las listas estaban fijas en el código y Chancado y Transporte intermedio compartían la misma lista provisoria | HU-01 | [captura](img/vf/05-catalogo-programador.png) |
+
+**Qué quedó fuera** (diseño completo en [diseno-version-final.md](diseno-version-final.md)): proyectos de reportabilidad para varias empresas, meta configurable por proyecto, grupos de turno 7x7 y la pantalla de cumplimiento. Son otro flujo (la administración que hace el programador), cambian buena parte de la base de datos y no alcanzaríamos a dejarlos probados antes de las sesiones. Quedan como limitación conocida y próxima versión.
+
+**Cómo se verificó** (antes de publicar):
+- El SQL nuevo se ejecutó **dos veces seguidas** sobre una copia de la base del Avance 8 con datos. No falló, no borró nada, y los checklists antiguos quedaron como checklists de una actividad, con la misma duración y las mismas horas hombre.
+- Las **34 pruebas de políticas del Avance 8** siguen pasando, más **15 pruebas nuevas** de la base: crear con actividades (todo o nada), envío repetido, agregar actividades a un checklist ya enviado (rechazado), OT solo del programador, catálogo solo del programador, nadie borra.
+- La **prueba automática en el navegador** contra PostgreSQL y PostgREST reales pasa **41 revisiones**: dos actividades, documento de una y de cuatro hojas, sin señal, un pendiente guardado por la versión anterior, cruces del capataz, catálogo, recepción con OT por actividad y permisos de cada rol.
+
+## 1. MVP del flujo principal
+
+Se completa antes de las sesiones: historias del flujo principal, dirección publicada y definición de terminado.
+
+## 2. Ronda de validación con usuarios
+
+Se completa con las sesiones (al menos 5 participantes del perfil de usuario, con consentimiento firmado y grabación).
+
+## 3. Reunión con quien decide
+
+Se completa después de la reunión.
+
+## 4. Hallazgos
+
+Se completa después de las sesiones (un hallazgo por patrón observado en 3 o más participantes, con sus cuatro atributos).
+
+## 5. Mejoras priorizadas (MoSCoW)
+
+Se completa después de las sesiones, vinculando cada mejora a su hallazgo.
+
+## 6. Iteración y retroalimentación a los participantes
+
+Se completa al implementar las mejoras MUST.
