@@ -358,13 +358,19 @@ body.con-doc { overflow: hidden; }
 .d-ind ul { margin: 1mm 0; padding-left: 8mm; font-weight: 700; color: #555; font-size: 8.5pt; }
 
 @media print {
-  @page { size: letter; margin: 0; }
-  html, body { background: #fff !important; }
-  #doc-print { position: static; padding: 0; background: #fff; overflow: visible; }
-  .no-print { display: none !important; }
+  /* La hoja impresa ocupa el área útil de la página (carta, márgenes de 10 mm) y su alto se ajusta al contenido
+     (unos 245 mm). Así no se sale de la página ni crea una hoja en blanco, aunque el navegador agregue sus
+     propios márgenes o encabezados (Safari en iPhone lo hace siempre). */
+  @page { size: letter; margin: 10mm; }
+  html, body { background: #fff !important; height: auto !important; overflow: visible !important; margin: 0 !important; }
+  body.con-doc { overflow: visible !important; }
+  #doc-print { position: static !important; inset: auto; padding: 0; margin: 0; background: #fff; overflow: visible; }
+  .no-print, .d-medidor { display: none !important; }
   .hoja-wrap { width: auto !important; height: auto !important; margin: 0; overflow: visible; }
-  .hoja { transform: none !important; break-after: page; page-break-after: always; }
+  .hoja { transform: none !important; width: 100% !important; height: auto !important; padding: 0 !important; gap: 1.8mm;
+    break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
   .hoja-wrap:last-child .hoja { break-after: auto; page-break-after: auto; }
+  .d-top:has(.d-logo) { margin-top: 0; }   /* sin el margen superior de la hoja, el logo no se sube: se cortaría */
 }
 
 .hora { font-variant-numeric: tabular-nums; letter-spacing: .5px; }
