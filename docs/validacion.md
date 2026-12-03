@@ -36,11 +36,30 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 
 ## 1. MVP del flujo principal
 
-Se completa antes de las sesiones: historias del flujo principal, dirección publicada y definición de terminado.
+Historias, dirección publicada y lo que queda fuera: en el [README](../README.md#mvp-del-flujo-principal-avance-9).
+
+**Definición de terminado** (clase 7.1), revisada antes de las sesiones:
+
+| Condición | Cómo se cumple |
+|---|---|
+| Cumple los criterios de aceptación de su historia | CA-1 a CA-8 en [pruebas.md](pruebas.md) |
+| Sus filas del plan fueron ejecutadas y anotadas | [pruebas.md](pruebas.md), sección «Resultado de la ejecución» |
+| Muestra estado de carga y mensaje de error entendible | Avance 8 ([robustecimiento.md](robustecimiento.md)) y filas de error del plan |
+| Respeta los permisos definidos | Avance 8 ([permisos.md](permisos.md)) y CA-8 |
+| Está desplegada y funciona | Dirección publicada desde `main` (PR #9) |
+| No tiene fallas que bloqueen el flujo principal | Registro de fallas en [pruebas.md](pruebas.md) |
 
 ## 2. Ronda de validación con usuarios
 
-Se completa con las sesiones (al menos 5 participantes del perfil de usuario, con consentimiento firmado y grabación).
+Tareas, guion y condiciones: [guion-sesiones.md](guion-sesiones.md).
+
+**Condiciones de esta ronda (declaradas):**
+- **Momento.** Las sesiones se hacen durante la semana de trabajo en faena del integrante que trabaja allí, antes del 7 de diciembre. Por eso no siguen la organización sugerida del enunciado (sesiones del 7 al 14): del 7 al 13 ese integrante está de descanso, fuera de la faena.
+- **Duración.** Cada sesión dura unos **10 minutos** (2 tareas y 2 preguntas) y no los 20 sugeridos. Es el tiempo que un capataz puede dejar su frente de trabajo.
+- **Grabación.** Se graba solo la pantalla del teléfono, con audio, porque en faena no se graban personas ni instalaciones.
+- **Facilitación.** Facilita una sola persona y la grabación reemplaza a quien anota, porque el resto del equipo no puede entrar a la faena.
+
+Las hojas de registro de cada participante se agregan aquí, sin nombres, como «Participante 1» a «Participante 5».
 
 ## 3. Reunión con quien decide
 

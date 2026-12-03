@@ -132,5 +132,29 @@ Diagrama de componentes, tabla de piezas y camino delgado de la prueba de concep
 ## Robustecimiento y permisos
 Operaciones, reglas de validación, estados de la pantalla y pruebas de robustez: [docs/robustecimiento.md](docs/robustecimiento.md). Matriz de roles, políticas RLS y pruebas de rotura: [docs/permisos.md](docs/permisos.md).
 
+## MVP del flujo principal (Avance 9)
+**Flujo principal:** el supervisor o capataz registra, firma y entrega el checklist de un área con sus actividades antes de terminar el turno, y el programador lo recibe, completa las OT y saca el documento en el formato oficial. Un solo flujo, con dos roles.
+
+| Historia | Qué cubre | En la versión publicada |
+|---|---|---|
+| HU-01 | Registrar el checklist de un área con una o varias actividades (con señal y sin señal), con las horas del turno contra la meta | Funciona |
+| HU-02 | Anotar en las observaciones lo detectado y el N° SAP de un repuesto | Funciona |
+| HU-03 | Firmar en el teléfono; la firma queda guardada | Funciona |
+| HU-04 | Recibir el checklist, completar o corregir el N° de OT de cada actividad y sacar el documento oficial (imprimir o PDF) | Funciona |
+
+**Dirección de las sesiones:** https://checklist-mantenimiento-src.vercel.app (desde `main`, sin cambios mientras duran las sesiones).
+
+**Fuera del alcance de esta versión:**
+- proyectos para varias empresas;
+- meta configurable;
+- grupos de turno 7x7;
+- pantalla de cumplimiento;
+- ART por actividad;
+- firma digital de quien recibe;
+- invitaciones por correo;
+- cola de envío completa (ver [diseño](docs/diseno-version-final.md)).
+
+**Plan de pruebas:** [docs/pruebas.md](docs/pruebas.md) · **Guion de las sesiones:** [docs/guion-sesiones.md](docs/guion-sesiones.md) · **Validación:** [docs/validacion.md](docs/validacion.md)
+
 ## Versión final y validación
 Mejoras hechas antes de la validación, declaradas con su origen (no salieron de las sesiones): [docs/validacion.md](docs/validacion.md), sección 0. Diseño completo, incluido lo que queda para la próxima versión: [docs/diseno-version-final.md](docs/diseno-version-final.md).
