@@ -57,6 +57,7 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 |---|---|---|---|---|---|
 | F-1 | Al volver atrás desde la impresión se podía reenviar el checklist (duplicado) | Vista previa de `dev`, Android con Chrome | Entorpece (duplica datos) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
 | F-2 | Al imprimir un checklist de 1 hoja desde el iPhone sale una 2.ª página en blanco | Dirección publicada, iPhone con Safari | Estético (sobra una hoja) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
+| F-3 | En el iPhone, el final de la hoja (registro de horas) pasa a una 2.ª página | Dirección publicada, iPhone con Safari (iOS 18.7) | Entorpece (el documento sale en 2 páginas) | Corregido; se confirma imprimiendo desde el iPhone | Se registra como Issue con la ficha de abajo |
 
 **Ficha F-1** (para copiar en el Issue):
 - **Título:** Al volver atrás desde la pantalla de impresión se puede enviar el mismo checklist otra vez.
@@ -85,6 +86,20 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
   - **Causa:** la hoja medía exactamente el alto de una carta (279 mm), pero Safari no respeta los márgenes que pide la página y agrega los suyos. La hoja no cabía y el resto pasaba a otra página.
   - **Corrección:** al imprimir, la hoja usa el área útil de la página (márgenes de 10 mm) y su alto se ajusta al contenido (unos 245 mm).
   - **Verificación:** la prueba automática imprime con los márgenes de Chrome y con márgenes tipo Safari (16 mm). Un checklist de 1 hoja da 1 página, y uno de 4 hojas da 4 páginas. Con el estilo anterior, la misma prueba daba 2 y 8.
+
+**Ficha F-3** (para copiar en el Issue):
+- **Título:** En el iPhone, la última parte del documento (registro de horas) se imprime en una segunda página.
+- **Dónde:** dirección publicada después de corregir F-2, iPhone con Safari (iOS 18.7), cuenta de supervisor, fila CA-7.
+- **Pasos:**
+  1. Enviar un checklist de 2 actividades con detalles de 3 a 5 renglones y observaciones.
+  2. Tocar «Ver documento para imprimir» y después «Imprimir o guardar PDF».
+  3. Guardar como PDF.
+- **Resultado esperado:** 1 página. **Resultado obtenido:** 2 páginas. La primera llega hasta las indicaciones finales; la segunda trae la última indicación y el registro de horas.
+- **Evidencia:** el PDF guardado desde el iPhone (folio 33, de una prueba previa a las sesiones).
+- **Estado:** corregido; se cierra cuando se confirme imprimiendo de nuevo desde el iPhone.
+  - **Causa:** el PDF de Safari muestra que su área útil en carta es de unos 185 × 252 mm, más chica que la que pide la página, y que no se puede cambiar. Además, Safari les agregaba un renglón invisible a las líneas vacías de la tabla, y la tabla crecía.
+  - **Corrección:** las líneas vacías ya no tienen renglón ni relleno, así que miden lo mismo en todos los navegadores. En iPhone y iPad, la hoja se imprime al 88 % (206 mm de ancho, que quedan en 181 mm).
+  - **Verificación:** la prueba automática imprime también con el área útil del iPhone y con el renglón invisible de Safari, que es el peor caso. Con el estilo anterior, un checklist de 1 hoja daba 2 páginas; con la corrección da 1, y queda espacio libre al final de la página.
 
 ## Resultado de la ejecución
 

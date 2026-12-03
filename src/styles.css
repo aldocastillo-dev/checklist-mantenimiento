@@ -371,6 +371,14 @@ body.con-doc { overflow: hidden; }
     break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
   .hoja-wrap:last-child .hoja { break-after: auto; page-break-after: auto; }
   .d-top:has(.d-logo) { margin-top: 0; }   /* sin el margen superior de la hoja, el logo no se sube: se cortaría */
+  /* iPhone y iPad (Safari y Chrome de iOS usan el mismo motor): su área de impresión es más chica (unos 185 × 252 mm
+     en carta) y no se puede cambiar desde la página, así que la hoja se imprime al 88 %. */
+  @supports (-webkit-touch-callout: none) {
+    .hoja { width: 206mm !important; zoom: 0.88; }   /* 206 mm al 88 % = 181 mm: cabe en carta y en A4 */
+  }
 }
+/* Líneas vacías de la tabla: sin relleno ni renglón, para que midan lo mismo en todos los navegadores (Safari les
+   agregaba un renglón invisible y la tabla crecía) */
+.d-tabla td:empty { padding: 0; font-size: 0; line-height: 0; }
 
 .hora { font-variant-numeric: tabular-nums; letter-spacing: .5px; }
