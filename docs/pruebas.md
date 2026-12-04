@@ -1,7 +1,7 @@
 # Plan de pruebas y registro de fallas · ReporteMtto (Avance 9)
 
-**Versión probada:** la dirección publicada desde `main`, https://checklist-mantenimiento-src.vercel.app (versión final, PR #9 del 3-12-2026).
-**Dónde se corre:** en un teléfono Android con Chrome, con cuentas de prueba de datos ficticios (una por rol).
+**Versión probada:** la dirección publicada desde `main`, https://checklist-mantenimiento-src.vercel.app (versión final con los ajustes de las pruebas previas, PR #13 del 3-12-2026).
+**Dónde se corre:** en el teléfono, con las cuentas de prueba de supervisor y de programador.
 **Cuándo:** antes de la primera sesión con usuarios. Se vuelve a correr **entero** después de implementar las mejoras MUST, no solo lo corregido.
 **Estados:** Pasa · Falla (con su Issue).
 
