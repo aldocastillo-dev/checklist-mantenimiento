@@ -1,9 +1,9 @@
 # Plan de pruebas y registro de fallas · ReporteMtto (Avance 9)
 
-**Versión probada:** la dirección publicada desde `main`, https://checklist-mantenimiento-src.vercel.app (versión final, PR #9 del 3-12-2026).
-**Dónde se corre:** en un teléfono Android con Chrome, con cuentas de prueba de datos ficticios (una por rol).
+**Versión probada:** la dirección publicada desde `main`, https://checklist-mantenimiento-src.vercel.app (versión final con los ajustes de las pruebas previas, PR #13 del 3-12-2026).
+**Dónde se corre:** en el teléfono, con las cuentas de prueba de supervisor y de programador.
 **Cuándo:** antes de la primera sesión con usuarios. Se vuelve a correr **entero** después de implementar las mejoras MUST, no solo lo corregido.
-**Estados:** Pasa · Falla (con su Issue) · Por ejecutar.
+**Estados:** Pasa · Falla (con su Issue).
 
 Los criterios de aceptación salen de las historias del flujo principal ([historias.md](historias.md)), ajustados a la versión final ([validacion.md](validacion.md), sección 0). Cada criterio tiene tres filas: el flujo completo, un camino alternativo o de error, y un caso límite.
 
@@ -24,88 +24,13 @@ Los criterios de aceptación salen de las historias del flujo principal ([histor
 
 | Elemento evaluado | Situación inicial y acción | Resultado esperado (observable) | Estado |
 |---|---|---|---|
-| **CA-1 · Flujo completo** | Cuenta de capataz recién creada, con señal. Elige Chancado, completa una actividad, toca «+ Añadir otra actividad en esta área», completa la segunda, sigue, firma y toca «Guardar y enviar» | «Checklist enviado» con folio, «2 actividades» y las horas hombre. En «Mis checklists» aparece el folio como «Enviado» | Por ejecutar |
-| CA-1 · Error | En la actividad 2 deja vacío el detalle y toca «Siguiente» | Aviso «Escribe lo que se hizo en la actividad…» junto al campo, no avanza y la actividad 1 sigue resumida arriba | Por ejecutar |
-| CA-1 · Límite | Hora de término igual a la de inicio en una actividad; después, una actividad de turno noche de 22:00 a 01:00 | Con horas iguales: aviso «La hora de término no puede ser igual…». La de 22:00 a 01:00 se acepta como 3 h | Por ejecutar |
-| **CA-2 · Flujo completo** | Con la app abierta en P3 (firma), activa el **modo avión**, firma y toca «Guardar y enviar» | «Checklist guardado · Pendiente de envío · Se enviará al recuperar señal» | Por ejecutar |
-| CA-2 · Error / recuperación | Desactiva el modo avión con la app abierta | Aviso «Volvió la señal: se envió 1 checklist pendiente»; en «Mis checklists» aparece con folio | Por ejecutar |
-| CA-2 · Límite | Con un pendiente guardado (modo avión), cierra Chrome, quita el modo avión y vuelve a abrir la app | El pendiente se envía solo al abrir, **una sola vez** (un solo folio nuevo en la lista) | Por ejecutar |
-| **CA-3 · Flujo completo** | Turno sin checklists previos. Dos actividades que suman 3 h 30 min y 30 min de bloqueo; mira la pantalla 2 | «Con este checklist llevas 4 h de 9 h · Te faltan 5 h» | Por ejecutar |
-| CA-3 · Alternativo | Después de enviar, crea otro checklist del mismo turno con 5 h 30 min | La pantalla 2 suma ambos: «9 h 30 min de 9 h · Meta completa + 30 min extra», y deja enviar | Por ejecutar |
-| CA-3 · Límite | Cambia la fecha del checklist a otro día | Las horas del otro día no se suman: el contador parte solo con este checklist | Por ejecutar |
-| **CA-4 · Flujo completo** | En observaciones escribe «Desgaste en faldón. Repuesto SAP 10023344» y envía | En el detalle del programador y en el documento (recuadro de observaciones) aparece el texto con el N° SAP | Por ejecutar |
-| CA-4 · Alternativo | Deja las observaciones vacías y envía | Se envía; en el detalle dice «—» y en el documento el recuadro queda vacío | Por ejecutar |
-| CA-4 · Límite | Pega en observaciones un texto de unos 1000 caracteres | Se envía; en el documento el recuadro crece en la última hoja y nada se sale de la hoja | Por ejecutar |
-| **CA-5 · Flujo completo** | Firma con el dedo y envía | En el detalle (como programador) se ve la firma; en el documento sale en el recuadro FIRMA de quien entrega | Por ejecutar |
-| CA-5 · Error | Toca «Guardar y enviar» sin firmar | Aviso «Falta tu firma…» y no envía | Por ejecutar |
-| CA-5 · Límite (repetición) | Después de enviar, abre el documento, toca «Imprimir», vuelve atrás varias veces | No vuelve a la pantalla de firma y no aparece un checklist duplicado (falla F-1, ya corregida) | Por ejecutar |
-| **CA-6 · Flujo completo** | Programador abre el folio de CA-1, escribe la OT de la actividad 1 (9 dígitos) y toca «Marcar como recibido» | «Recibido ✓»; la OT queda en la actividad 1 y la actividad 2 sigue igual | Por ejecutar |
-| CA-6 · Error | Escribe una OT de 5 dígitos y toca «Marcar como recibido» | Aviso «El N° de OT tiene 9 dígitos…» junto a esa actividad, y no lo recibe | Por ejecutar |
-| CA-6 · Límite | Ya recibido, borra la OT de una actividad y toca «Guardar N° de OT» | «N° de OT guardado»; la actividad queda «(vacío)» | Por ejecutar |
-| **CA-7 · Flujo completo** | Capataz, en la confirmación, toca «Ver documento para imprimir» → «Imprimir o guardar PDF» → «Guardar como PDF» | PDF tamaño carta con el logo, «Hoja 1 de 1», las 2 actividades, la firma y las horas | Por ejecutar |
-| CA-7 · Alternativo | Programador abre un folio recibido y toca «Ver documento para imprimir o guardar PDF» | El documento muestra las OT actualizadas | Por ejecutar |
-| CA-7 · Límite | Checklist con 3 actividades de detalle muy largo | Varias hojas con «Hoja X de Y»; cada hoja trae las horas de sus actividades y el total; las observaciones van en la última | Por ejecutar |
-| **CA-8 · Flujo completo** | Entra como capataz y como programador | El capataz ve «Nuevo checklist» y «Mis checklists» (solo los suyos); el programador ve «Bandeja» y «Catálogo» | Por ejecutar |
-| CA-8 · Error (persona equivocada) | Con el capataz, escribe en la dirección `#/ver/N` con el folio de otra persona | «No encontrado · Ese checklist no existe o no tienes acceso a él» | Por ejecutar |
-| CA-8 · Límite | Con el capataz, escribe `#/catalogo` en la dirección | Vuelve a su pantalla de inicio; no ve el catálogo | Por ejecutar |
-
-## Registro de fallas
-
-Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha: título, dónde, pasos, resultado (esperado y obtenido), evidencia y estado. La plantilla está en `.github/ISSUE_TEMPLATE/falla.md`.
-
-| N° | Título | Dónde | Severidad | Estado | Issue |
-|---|---|---|---|---|---|
-| F-1 | Al volver atrás desde la impresión se podía reenviar el checklist (duplicado) | Vista previa de `dev`, Android con Chrome | Entorpece (duplica datos) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
-| F-2 | Al imprimir un checklist de 1 hoja desde el iPhone sale una 2.ª página en blanco | Dirección publicada, iPhone con Safari | Estético (sobra una hoja) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
-| F-3 | En el iPhone, el final de la hoja (registro de horas) pasa a una 2.ª página | Dirección publicada, iPhone con Safari (iOS 18.7) | Entorpece (el documento sale en 2 páginas) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
-
-**Ficha F-1** (para copiar en el Issue):
-- **Título:** Al volver atrás desde la pantalla de impresión se puede enviar el mismo checklist otra vez.
-- **Dónde:** vista previa de `dev` (versión final), Android con Chrome, cuenta de supervisor.
-- **Pasos:**
-  1. Enviar un checklist.
-  2. En la confirmación, tocar «Ver documento para imprimir» y después «Imprimir».
-  3. En la pantalla de impresión de Chrome, volver atrás.
-  4. Tocar «Guardar y enviar».
-- **Resultado esperado:** no se puede volver a la firma de un checklist ya enviado. **Resultado obtenido:** aparecía la pantalla de firma con el checklist cargado, y al enviar se creaba otro folio con los mismos datos.
-- **Evidencia:** el folio duplicado en «Mis checklists», anulado después con el motivo «Duplicado por prueba».
-- **Estado:** cerrado y verificado.
-  - **Corrección:** al enviar, el borrador se vacía; la confirmación reemplaza a la firma en el historial; el código de envío es uno por checklist.
-  - **Verificación:** la prueba automática vuelve atrás tres veces después de enviar, y se repitió a mano en la dirección publicada.
-
-**Ficha F-2** (para copiar en el Issue):
-- **Título:** Al imprimir un checklist de una hoja desde el iPhone, sale una segunda página en blanco.
-- **Dónde:** dirección publicada, iPhone (iOS 18) con Safari, cuenta de supervisor, fila CA-7.
-- **Pasos:**
-  1. Enviar un checklist de 2 actividades.
-  2. Tocar «Ver documento para imprimir» y después «Imprimir o guardar PDF».
-  3. Guardar como PDF.
-- **Resultado esperado:** un PDF de 1 página («Hoja 1 de 1»). **Resultado obtenido:** un PDF de 2 páginas: la primera con el documento completo y la segunda en blanco, con la dirección y la fecha que agrega Safari.
-- **Evidencia:** el PDF guardado desde el iPhone (folio de prueba, anulado después).
-- **Estado:** cerrado y verificado.
-  - **Causa:** la hoja medía exactamente el alto de una carta (279 mm), pero Safari no respeta los márgenes que pide la página y agrega los suyos. La hoja no cabía y el resto pasaba a otra página.
-  - **Corrección:** al imprimir, la hoja usa el área útil de la página (márgenes de 10 mm) y su alto se ajusta al contenido (unos 245 mm).
-  - **Verificación:** la prueba automática imprime con los márgenes de Chrome y con márgenes tipo Safari (16 mm). Un checklist de 1 hoja da 1 página, y uno de 4 hojas da 4 páginas. Con el estilo anterior, la misma prueba daba 2 y 8.
-
-**Ficha F-3** (para copiar en el Issue):
-- **Título:** En el iPhone, la última parte del documento (registro de horas) se imprime en una segunda página.
-- **Dónde:** dirección publicada después de corregir F-2, iPhone con Safari (iOS 18.7), cuenta de supervisor, fila CA-7.
-- **Pasos:**
-  1. Enviar un checklist de 2 actividades con detalles de 3 a 5 renglones y observaciones.
-  2. Tocar «Ver documento para imprimir» y después «Imprimir o guardar PDF».
-  3. Guardar como PDF.
-- **Resultado esperado:** 1 página. **Resultado obtenido:** 2 páginas. La primera llega hasta las indicaciones finales; la segunda trae la última indicación y el registro de horas.
-- **Evidencia:** el PDF guardado desde el iPhone (folio 33, de una prueba previa a las sesiones).
-- **Estado:** cerrado y verificado.
-  - **Segunda prueba en el iPhone (folio 34):** ya sale en 1 página. Pero al achicar al 88 %, Safari borró las líneas de la tabla y de algunos recuadros, porque quedaban de menos de 1 píxel.
-  - **Ajuste:** en iPhone y iPad, esas líneas se imprimen más gruesas (0,4 mm), para que al 88 % sigan midiendo al menos 1 píxel.
-  - **Verificación final (3-12-2026, folio 35):**
-    - En el iPhone (Safari, iOS 18.7.8), el PDF sale en **1 página**, con todas las líneas de la tabla, la firma y el registro de horas.
-    - El mismo checklist en Android (Chrome) también sale en 1 página, a tamaño completo.
-  - **Causa:** el PDF de Safari muestra que su área útil en carta es de unos 185 × 252 mm, más chica que la que pide la página, y que no se puede cambiar. Además, Safari les agregaba un renglón invisible a las líneas vacías de la tabla, y la tabla crecía.
-  - **Corrección:** las líneas vacías ya no tienen renglón ni relleno, así que miden lo mismo en todos los navegadores. En iPhone y iPad, la hoja se imprime al 88 % (206 mm de ancho, que quedan en 181 mm).
-  - **Verificación:** la prueba automática imprime también con el área útil del iPhone y con el renglón invisible de Safari, que es el peor caso. Con el estilo anterior, un checklist de 1 hoja daba 2 páginas; con la corrección da 1, y queda espacio libre al final de la página.
-
-## Resultado de la ejecución
-
-Se completa al correr el plan: fecha, quién lo corrió, cuántas filas pasan y qué Issues se abrieron.
+| **CA-1 · Flujo completo** | Cuenta de capataz recién creada, con señal. Elige Chancado, completa una actividad, toca «+ Añadir otra actividad en esta área», completa la segunda, sigue, firma y toca «Guardar y enviar» | «Checklist enviado» con folio, «2 actividades» y las horas hombre. En «Mis checklists» aparece el folio como «Enviado» | Pasa |
+| CA-1 · Error | En la actividad 2 deja vacío el detalle y toca «Siguiente» | Aviso «Escribe lo que se hizo en la actividad…» junto al campo, no avanza y la actividad 1 sigue resumida arriba | Pasa |
+| CA-1 · Límite | Hora de término igual a la de inicio en una actividad; después, una actividad de turno noche de 22:00 a 01:00 | Con horas iguales: aviso «La hora de término no puede ser igual…». La de 22:00 a 01:00 se acepta como 3 h | Pasa |
+| **CA-2 · Flujo completo** | Con la app abierta en P3 (firma), activa el **modo avión**, firma y toca «Guardar y enviar» | «Checklist guardado · Pendiente de envío · Se enviará al recuperar señal» | Pasa |
+| CA-2 · Error / recuperación | Desactiva el modo avión con la app abierta | Aviso «Volvió la señal: se envió 1 checklist pendiente»; en «Mis checklists» aparece con folio | Pasa |
+| CA-2 · Límite | Con un pendiente guardado (modo avión), cierra Chrome, quita el modo avión y vuelve a abrir la app | El pendiente se envía solo al abrir, **una sola vez** (un solo folio nuevo en la lista) | Pasa |
+| **CA-3 · Flujo completo** | Turno sin checklists previos. Dos actividades que suman 3 h 30 min y 30 min de bloqueo; mira la pantalla 2 | «Con este checklist llevas 4 h de 9 h · Te faltan 5 h» | Pasa |
+| CA-3 · Alternativo | Después de enviar, crea otro checklist del mismo turno con 5 h 30 min | La pantalla 2 suma ambos: «9 h 30 min de 9 h · Meta completa + 30 min extra», y deja enviar | Pasa |
+| CA-3 · Límite | Cambia la fecha del checklist a otro día | Las horas del otro día no se suman: el contador parte solo con este checklist | Pasa |
+| **CA-4 · Flujo completo** | En observaciones escribe «Desgaste en faldón. Repuesto SAP 10023344» y envía | En el detalle del programador y en el documento (recuadro de observaciones) aparece el texto con el N° SAP
