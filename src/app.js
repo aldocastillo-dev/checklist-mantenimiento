@@ -204,11 +204,19 @@
   function nuevaAct(desde) {
     return { equipo: '', equipoOtro: '', sub: '', subOtro: '', detalle: '', inicio: desde || '', termino: '', n_ot: '' };
   }
+  // N° de trabajadores con que parte un checklist nuevo: el último que usó esa persona, o 4 (la cuadrilla más común).
+  var TRAB_INICIAL = 4;
+  function trabajadoresInicial() {
+    try {
+      var v = parseInt(localStorage.getItem('reportemtto.trab.' + (U().id || '')), 10);
+      return v >= 1 && v <= 50 ? v : TRAB_INICIAL;
+    } catch (e) { return TRAB_INICIAL; }
+  }
   function nuevoBorrador() {
     return {
       area: '', areaOtra: '', fecha: hoy(), turno: turnoAhora(),
       acts: [nuevaAct()], abierta: 0,
-      obs: '', n_trabajadores: 3, min_traslado: '0', min_espera_bloqueo: '0',
+      obs: '', n_trabajadores: trabajadoresInicial(), min_traslado: '0', min_espera_bloqueo: '0',
       p1Ok: false, p2Ok: false,
       idEnvio: nuevoIdEnvio()   // uno por checklist: si el mismo se envía dos veces, el servidor guarda uno solo
     };
@@ -996,6 +1004,7 @@
         trab: d.n_trabajadores, hh: hhBorrador(d), cargo: U().cargo, estado: 'pendiente',
         idEnvio: d.idEnvio || nuevoIdEnvio(), firma: firmaPng()
       };
+      try { localStorage.setItem('reportemtto.trab.' + U().id, String(d.n_trabajadores)); } catch (e) { /* sin almacenamiento */ }
       // Al terminar, el borrador se vacía y la confirmación reemplaza a la firma en el historial: si se vuelve
       // atrás (por ejemplo, desde la pantalla de impresión), no se llega a la firma y no se puede enviar de nuevo.
       function terminar() {
