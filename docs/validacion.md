@@ -33,6 +33,8 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 
 **Ajuste de estilo después de las sesiones (5-12-2026), pedido por el equipo y no por un hallazgo.** Los datos de los recuadros de abajo del documento (duración, traslado, espera de bloqueo y N° de trabajadores) van centrados y no a la izquierda. Al perforar la hoja para archivarla, la perforación a veces se llevaba el dato. Solo cambia el estilo: no cambian los datos, el formato ni el número de hojas (verificado en la prueba automática, con 1 y 4 hojas, en Chrome y con el área del iPhone).
 
+**N° de trabajadores por defecto (5-12-2026), pedido por el equipo.** El checklist nuevo partía con 3 trabajadores. Ahora parte con 4, la cuadrilla más común, y después recuerda el último número que usó cada persona, así no lo cambia en cada reporte. Verificado en la prueba automática.
+
 **Qué quedó fuera** (diseño completo en [diseno-version-final.md](diseno-version-final.md)): proyectos de reportabilidad para varias empresas, meta configurable por proyecto, grupos de turno 7x7 y la pantalla de cumplimiento. Son otro flujo (la administración que hace el programador), cambian buena parte de la base de datos y no alcanzaríamos a dejarlos probados antes de las sesiones. Quedan como limitación conocida y próxima versión.
 
 **Cómo se verificó** (antes de publicar):
