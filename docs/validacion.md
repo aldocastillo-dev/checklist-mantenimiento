@@ -31,6 +31,8 @@ Una sesión que descubre lo que ya sabíamos no aporta información nueva. Prefe
 
 **Ajustes del documento hechos por el equipo (3-12-2026), también antes de las sesiones.** La firma se recorta al trazo y se imprime al doble de alto en el recuadro FIRMA, sin cambiar el tamaño de ningún recuadro, y se dibuja con tinta azul, como un lápiz pasta.
 
+**Ajuste de estilo después de las sesiones (5-12-2026), pedido por el equipo y no por un hallazgo.** Los datos de los recuadros de abajo del documento (duración, traslado, espera de bloqueo y N° de trabajadores) van centrados y no a la izquierda. Al perforar la hoja para archivarla, la perforación a veces se llevaba el dato. Solo cambia el estilo: no cambian los datos, el formato ni el número de hojas (verificado en la prueba automática, con 1 y 4 hojas, en Chrome y con el área del iPhone).
+
 **Qué quedó fuera** (diseño completo en [diseno-version-final.md](diseno-version-final.md)): proyectos de reportabilidad para varias empresas, meta configurable por proyecto, grupos de turno 7x7 y la pantalla de cumplimiento. Son otro flujo (la administración que hace el programador), cambian buena parte de la base de datos y no alcanzaríamos a dejarlos probados antes de las sesiones. Quedan como limitación conocida y próxima versión.
 
 **Cómo se verificó** (antes de publicar):

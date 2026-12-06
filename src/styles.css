@@ -339,9 +339,10 @@ body.con-doc { overflow: hidden; }
   object-fit: contain; z-index: 3; pointer-events: none; }   /* encima de la etiqueta, como una firma en papel */
 .d-caja.firma .d-etq { z-index: 2; }
 .d-reg { grid-template-columns: 1fr 1fr 1fr 1fr !important; column-gap: 6mm !important; padding-top: 2.6mm; }
-.d-reg .d-caja { height: 12.7mm; padding-top: 2mm; }
+/* Los datos de los recuadros de abajo van al centro: así no se pierden al perforar la hoja por el lado izquierdo */
+.d-reg .d-caja { height: 12.7mm; padding: 2mm 1.5mm 0; display: flex; align-items: center; justify-content: center; }
 .d-reg .d-etq { background: #EE7A30; border-radius: 1mm; height: 4.4mm; font-size: 6.5pt; }
-.d-reg .d-val { white-space: normal; font-size: 10pt; line-height: 4mm; max-height: none; }
+.d-reg .d-val { white-space: normal; font-size: 10pt; line-height: 4mm; max-height: none; text-align: center; width: 100%; }
 .d-reg .d-val.chico { font-size: 10pt; line-height: 4mm; margin-top: 0; }
 .d-total { display: block; font-size: 7pt; line-height: 3mm; color: #444; }
 .d-tabla { width: 100%; border-collapse: collapse; table-layout: fixed; }
