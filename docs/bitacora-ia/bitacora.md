@@ -152,3 +152,38 @@ Herramienta utilizada: Claude (Anthropic).
   - La prueba automática en el navegador pasa 49 revisiones.
   - Revisamos los PDF en tamaño carta (`docs/img/vf/`).
   - La prueba en la dirección publicada se registra antes de las sesiones.
+
+## Encargo 13: Agrupar las observaciones de las sesiones e implementar las mejoras MUST (Avance 9)
+**Encargo al agente (contexto, intención, restricciones y verificación):**
+- **Contexto:** hicimos 5 sesiones (4 capataces y 1 supervisor) sobre la versión publicada. El facilitador anotó, por participante, si terminó, dónde dudó (con el minuto de la grabación) y las respuestas a las 2 preguntas.
+- **Intención:** agrupar las notas en hallazgos por patrón, con sus cuatro atributos, y proponer mejoras para clasificar con MoSCoW. Después, implementar solo las MUST que decidiera el equipo.
+- **Restricciones:**
+  - La IA no ve las grabaciones ni recibe nombres: trabaja solo con las notas, como «Participante N».
+  - Un hallazgo exige 3 o más participantes. Lo demás queda como observación.
+  - Conteos, no porcentajes.
+  - Se separa lo que hizo cada participante de lo que dijo.
+  - **La prioridad la decide el equipo**, no la IA.
+  - Las mejoras no cambian el formato oficial, la base de datos ni la API.
+- **Verificación:**
+  - Cada hallazgo se contrasta con las notas y con el minuto de la grabación.
+  - Las mejoras MUST se prueban con revisiones nuevas en la prueba automática, y con la prueba completa para comprobar que nada se rompió.
+  - El plan de pruebas se vuelve a correr en la dirección publicada.
+
+**Registro:**
+- **Objetivo:** pasar de las notas de 5 sesiones a hallazgos, prioridades y mejoras verificadas.
+- **Instrucción entregada:** el encargo de arriba, con las notas de las 5 sesiones, la reunión con el jefe de mantenimiento del mandante, las instrucciones del Avance 9 y el código vigente.
+- **Respuesta obtenida:**
+  - Un hallazgo (**H1**, 4 de 5, entorpece): dudas en campos y pasos que la app ya explica, porque la ayuda está debajo del campo o no se destaca.
+  - Dos observaciones bajo el umbral: la ART en la app (2 de 5) y la duda al imprimir (1 de 5).
+  - Una propuesta MoSCoW y los cambios en `src/app.js` y `src/styles.css` para M1 a M4.
+- **Qué se aceptó y qué se corrigió:**
+  - **El N° de OT como hallazgo propio (corregido).** Lo vieron solo 2 de 5 (P1 y P5), así que no alcanza el umbral. Quedó dentro de H1, que es el mismo problema: la ayuda existía, pero debajo del campo.
+  - **«Prefieren el digital» (corregido).** No es un hallazgo de falla y es lo que dijeron, no lo que hicieron. Quedó aparte, como declaración, junto al dato observado: 5 de 5 terminaron.
+  - **Los pedidos de la ART (traducidos al problema).** «Poder adjuntar fotos de la ART» se tradujo a «la documentación de la entrega sigue repartida». El equipo lo dejó como WON'T: la ART es un documento del mandante, con su propio formato y sus propias firmas.
+  - **Ayuda del sub equipo en Superficie (corregido).** Con M1 hecha, la captura de la prueba mostró que el campo del sub equipo seguía diciendo «Este equipo no tiene sub equipos en el catálogo», aunque en Superficie no hay equipo elegido. Ahora dice «Escribe qué equipo o parte se intervino».
+  - **Intervenciones del facilitador (agregado por el equipo).** En P2 y P5 se respondió una pregunta. Quedó declarado, y en el análisis cuenta la duda anterior a la respuesta.
+  - **Aceptamos** las 4 mejoras MUST tal como se propusieron, porque cada una es menos de una sesión de trabajo y responde al único patrón de la ronda. No todo quedó como MUST: hay una SHOULD (inducción de 5 minutos), una COULD (ayuda para imprimir) y una WON'T (ART).
+- **Cómo se verificó:**
+  - Releímos cada fila de hallazgos contra las notas y el minuto de la grabación.
+  - La prueba automática pasa 56 revisiones, 5 de ellas nuevas para H1.
+  - El plan completo y los momentos de las sesiones se volvieron a correr en la dirección publicada ([pruebas.md](../pruebas.md), «Segunda ejecución»).

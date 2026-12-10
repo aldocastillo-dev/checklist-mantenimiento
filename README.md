@@ -95,7 +95,7 @@ Aplicación web publicada con inicio de sesión por roles. El checklist (un áre
 | Avance 7: arquitectura y prueba de concepto | Entregado (`docs/arquitectura.md`, `src/api/`) |
 | Avance 8: robustecimiento, seguridad y permisos | Entregado (`docs/robustecimiento.md`, `docs/permisos.md`) |
 | Versión final, mejoras previas a la validación: varias actividades, firma guardada, documento oficial, horas del turno y catálogo | Hecho (`docs/validacion.md`, sección 0) |
-| Avance 9: validación con usuarios y mejoras priorizadas | En curso (`docs/validacion.md`) |
+| Avance 9: validación con usuarios y mejoras priorizadas | Entregado (`docs/validacion.md`, `docs/pruebas.md`, tablero MoSCoW en GitHub Projects) |
 | Proyectos, grupos de turno, cumplimiento y cola de envío completa | Próxima versión (`docs/diseno-version-final.md`) |
 
 ### Contexto y problemática detectada

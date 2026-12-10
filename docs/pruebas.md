@@ -55,11 +55,11 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 
 | N° | Título | Dónde | Severidad | Estado | Issue |
 |---|---|---|---|---|---|
-| F-1 | Al volver atrás desde la impresión se podía reenviar el checklist (duplicado) | Vista previa de `dev`, Android con Chrome | Entorpece (duplica datos) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
-| F-2 | Al imprimir un checklist de 1 hoja desde el iPhone sale una 2.ª página en blanco | Dirección publicada, iPhone con Safari | Estético (sobra una hoja) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
-| F-3 | En el iPhone, el final de la hoja (registro de horas) pasa a una 2.ª página | Dirección publicada, iPhone con Safari (iOS 18.7) | Entorpece (el documento sale en 2 páginas) | Cerrado y verificado (3-12-2026) | Se registra como Issue con la ficha de abajo |
+| F-1 | Al volver atrás desde la impresión se podía reenviar el checklist (duplicado) | Vista previa de `dev`, Android con Chrome | Entorpece (duplica datos) | Cerrado y verificado (3-12-2026) | [#15](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/15) (cerrado) |
+| F-2 | Al imprimir un checklist de 1 hoja desde el iPhone sale una 2.ª página en blanco | Dirección publicada, iPhone con Safari | Estético (sobra una hoja) | Cerrado y verificado (3-12-2026) | [#16](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/16) (cerrado) |
+| F-3 | En el iPhone, el final de la hoja (registro de horas) pasa a una 2.ª página | Dirección publicada, iPhone con Safari (iOS 18.7) | Entorpece (el documento sale en 2 páginas) | Cerrado y verificado (3-12-2026) | [#17](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/17) (cerrado) |
 
-**Ficha F-1** (para copiar en el Issue):
+**Ficha F-1** (registrada como Issue [#15](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/15)):
 - **Título:** Al volver atrás desde la pantalla de impresión se puede enviar el mismo checklist otra vez.
 - **Dónde:** vista previa de `dev` (versión final), Android con Chrome, cuenta de supervisor.
 - **Pasos:**
@@ -73,7 +73,7 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
   - **Corrección:** al enviar, el borrador se vacía; la confirmación reemplaza a la firma en el historial; el código de envío es uno por checklist.
   - **Verificación:** la prueba automática vuelve atrás tres veces después de enviar, y se repitió a mano en la dirección publicada.
 
-**Ficha F-2** (para copiar en el Issue):
+**Ficha F-2** (registrada como Issue [#16](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/16)):
 - **Título:** Al imprimir un checklist de una hoja desde el iPhone, sale una segunda página en blanco.
 - **Dónde:** dirección publicada, iPhone (iOS 18) con Safari, cuenta de supervisor, fila CA-7.
 - **Pasos:**
@@ -87,7 +87,7 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
   - **Corrección:** al imprimir, la hoja usa el área útil de la página (márgenes de 10 mm) y su alto se ajusta al contenido (unos 245 mm).
   - **Verificación:** la prueba automática imprime con los márgenes de Chrome y con márgenes tipo Safari (16 mm). Un checklist de 1 hoja da 1 página, y uno de 4 hojas da 4 páginas. Con el estilo anterior, la misma prueba daba 2 y 8.
 
-**Ficha F-3** (para copiar en el Issue):
+**Ficha F-3** (registrada como Issue [#17](https://github.com/aldocastillo-dev/checklist-mantenimiento/issues/17)):
 - **Título:** En el iPhone, la última parte del documento (registro de horas) se imprime en una segunda página.
 - **Dónde:** dirección publicada después de corregir F-2, iPhone con Safari (iOS 18.7), cuenta de supervisor, fila CA-7.
 - **Pasos:**
@@ -115,4 +115,19 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 - **Fallas anteriores:** F-1, F-2 y F-3, encontradas en las pruebas previas, están cerradas y verificadas. F-2 y F-3 se verificaron imprimiendo desde un iPhone real.
 - **Definición de terminado:** con este resultado se cumple antes de las sesiones. Desde aquí, la versión publicada no cambia hasta terminar la ronda.
 
-Después de implementar las mejoras MUST, el plan se vuelve a correr entero y el resultado se agrega aquí.
+### Segunda ejecución, después de las mejoras MUST (hallazgo H1)
+
+**Versión:** la dirección publicada desde `main` después del PR «Avance 9 · Mejoras MUST del hallazgo H1».
+
+**1. La prueba que detectó cada problema** (los momentos de las sesiones, repetidos en el teléfono):
+
+| Momento de la sesión | Qué se comprueba ahora | Resultado |
+|---|---|---|
+| P5 1:50 · Superficie | Al elegir Superficie aparece un solo campo «Ubicación o equipo», destacado y con la ayuda arriba. Si queda vacío, «Siguiente» avisa «Escribe dónde fue el trabajo» | Pendiente |
+| P1 2:10 y P5 1:50 · N° de OT | La ayuda «¿No lo tienes a mano? Déjalo vacío…» se ve **antes** del campo. Enviar con la OT vacía funciona | Pendiente |
+| P2 1:25 · pegar el reporte | La ayuda del detalle dice cómo pegar desde WhatsApp. Pegar un texto copiado de WhatsApp funciona | Pendiente |
+| P4 3:50 · pasar de pantalla | Bajo «Siguiente» y «Firmar» se lee «Todavía no se envía nada…». «‹ Atrás» vuelve sin perder lo escrito | Pendiente |
+
+**2. El plan completo (24 filas en 20 pasos, como en la primera ejecución):** pendiente.
+
+**Prueba automática (10-12-2026):** 56 de 56 revisiones pasan (51 anteriores más 5 de H1).

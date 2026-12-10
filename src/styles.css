@@ -386,3 +386,9 @@ body.con-doc { overflow: hidden; }
 .d-tabla td:empty { padding: 0; font-size: 0; line-height: 0; }
 
 .hora { font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+
+/* Avance 9 · mejoras MUST del hallazgo H1: la ayuda clave a la vista */
+.campo-destacado { border-left: 3px solid var(--accion); padding-left: .6rem; }
+.campo .ayuda + input, .campo .ayuda + select, .campo .ayuda + div > input { margin-top: .25rem; }
+.ayuda.centro { text-align: center; }
+.aviso-avance { font-size: .9em; margin: 0; }
