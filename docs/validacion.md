@@ -1,6 +1,6 @@
 # Validación del MVP · ReporteMtto (Avance 9)
 
-Este documento reúne la ronda de validación con usuarios, los hallazgos, la priorización y las mejoras del Avance 9. Las secciones 2 a 6 se completaron con las sesiones, la reunión con quien decide y la iteración. Las grabaciones y los consentimientos firmados **no están en el repositorio**: están en la subcarpeta del equipo en la carpeta del curso en Google Drive. Aquí cada persona figura como «Participante N».
+Este documento reúne la ronda de validación con usuarios, los hallazgos, la priorización y las mejoras del Avance 9. Las secciones 2 a 6 se completaron con las sesiones, la reunión con quien decide y la iteración. Las grabaciones y los consentimientos firmados **no están en el repositorio**: están en la subcarpeta del Equipo 1 dentro de la [carpeta de grabaciones y consentimientos del curso](https://drive.google.com/drive/folders/1xUMmAzuUd8zHfFdO2za4FOIMcH-MpuJA?usp=sharing), con acceso restringido a cuentas institucionales de la USACH. Aquí cada persona figura como «Participante N».
 
 ## 0. Mejoras hechas antes de la validación (declaradas)
 
@@ -86,7 +86,7 @@ Como este supervisor ya conocía la app por las pruebas previas, si participa en
 
 ### Hojas de registro (sin nombres)
 
-**Sesiones:** 5 participantes del perfil de usuario: 4 capataces y 1 supervisor de la empresa contratista. Cada uno registró una actividad real de su turno en la versión publicada desde `main` (PR #13), con su propia cuenta. Las sesiones se hicieron el 4 y el 5 de diciembre de 2026, todas sobre la **misma versión**: los ajustes del 5-12 (sección 0) se publicaron después de la última sesión. Las grabaciones de pantalla y los 5 consentimientos firmados están en la carpeta del curso en Drive.
+**Sesiones:** 5 participantes del perfil de usuario: 4 capataces y 1 supervisor de la empresa contratista. Cada uno registró una actividad real de su turno en la versión publicada desde `main` (PR #13), con su propia cuenta. Participantes 1 y 2 el 4-12-2026, y Participantes 3, 4 y 5 el 5-12-2026. Todas las sesiones fueron sobre la **misma versión**: los ajustes del 5-12 (sección 0) se publicaron después de la última sesión. Las grabaciones de pantalla y los 5 consentimientos firmados están en la carpeta del curso en Drive.
 
 **Tareas:** (1) registrar la actividad del turno y enviarla; (2) abrir el documento e imprimirlo o guardarlo como PDF. **Preguntas al final:** (1) ¿qué le costó?; (2) ¿usaría la app en vez del papel?
 
@@ -96,7 +96,7 @@ Como este supervisor ya conocía la app por las pruebas previas, si participa en
 | Participante 2 | Capataz | Sí, **con ayuda** | Dudó al escribir la actividad mientras copiaba su reporte desde WhatsApp (**1:25**). No leyó las indicaciones de la pantalla e hizo preguntas que la app ya respondía | «Me costó hacerlo por primera vez». No respondió la pregunta 2 |
 | Participante 3 | Capataz | Sí, solo | Completó el reporte sin detenerse. Dudó solo al imprimir el documento, por poca costumbre con el teléfono más que por la app | «Nada, está sencilla y se entiende bien». Prefiere el digital, «se ahorra tiempo». Preguntó si la **ART** se podría hacer de la misma forma |
 | Participante 4 | Capataz | Sí, solo | Dudó al pasar de una pantalla a la siguiente (**3:50**). En cada paso preguntaba si lo estaba haciendo bien, pero siguió solo y lo hizo bien | «Nada». El digital «está más fácil» |
-| Participante 5 | Supervisor | Sí, solo | Preguntó qué hacer con la OT (**1:50**). Eligió el área **Superficie**, que no tiene equipos en la lista: pasó por alto el campo que aparece para escribir la ubicación y, al tocar «Siguiente», le salió el aviso. Lo leyó y lo completó solo | «Me costó la identificación cuando no es un punto de la planta (Superficie). Lo demás, las actividades y el horario, sin problema». En digital «se facilita mucho más» |
+| Participante 5 | Supervisor (el del piloto, ver abajo) | Sí, solo | Preguntó qué hacer con la OT (**1:50**). Eligió el área **Superficie**, que no tiene equipos en la lista: pasó por alto el campo que aparece para escribir la ubicación y, al tocar «Siguiente», le salió el aviso. Lo leyó y lo completó solo | «Me costó la identificación cuando no es un punto de la planta (Superficie). Lo demás, las actividades y el horario, sin problema». En digital «se facilita mucho más» |
 
 **Intervenciones del facilitador (declaradas).** La consigna era no ayudar, pero en dos sesiones se respondió una pregunta:
 - **Participante 2:** se le respondieron preguntas sobre el funcionamiento. Por eso figura «con ayuda».
@@ -104,19 +104,28 @@ Como este supervisor ya conocía la app por las pruebas previas, si participa en
 
 En el análisis cuenta la duda **antes** de la intervención, que es lo que mostró la grabación.
 
+**Participante 5 conocía la app (declarado).** Es el supervisor de la prueba piloto (sección 2), así que ya había usado la app. Lo tomamos con cuidado: si algo le resultó fácil, puede ser porque ya lo conocía. Aun así dudó en la OT y en Superficie, lo que refuerza el hallazgo H1 en vez de debilitarlo.
+
 ## 3. Reunión con quien decide
 
-**Con quién y cuándo:** el jefe del área de mantenimiento del mandante (Codelco), que decide si el documento que genera la app se acepta en su área. Reunión presencial en faena, el 5-12-2026, después de las sesiones.
+**Con quién y cuándo:** el **ingeniero jefe de mantenimiento** del mandante (Codelco), que decide si el área acepta el documento que genera la app. Estaba también otro ingeniero de mantenimiento del mandante. Reunión presencial en faena, el **4-12-2026 a las 18:00**, después de las dos primeras sesiones.
 
-**Qué se mostró:** la app funcionando en el teléfono, sin informe ni presentación. Un checklist real enviado, su documento en el formato oficial y la impresión.
+**Qué se mostró:** la app funcionando en el teléfono, sin informe ni presentación: un checklist enviado y su documento en el formato oficial.
+
+**Qué se le consultó y qué decidió:** hoy los check list se entregan escritos a mano. Le preguntamos si en estos días podíamos entregarle la documentación con el documento que sale de la app. Revisó la información y respondió que **sí se puede, sin problemas**.
 
 **Contraste con los criterios de aceptación:**
-- **CA del documento (HU-04):** el documento sale en el formato validado por el mandante, con los mismos recuadros. Él **estuvo de acuerdo con que se use el formato** generado por la app.
-- **Datos que necesita su área:** área, equipos, actividades, horario, horas hombre y firma de quien entrega. No pidió datos nuevos.
+- **CA-7 (documento en el formato oficial):** lo aceptó como documento de entrega. No pidió cambiar recuadros ni agregar datos.
+- **CA-1 y CA-4 (actividades y observaciones):** el documento trae lo que su área revisa: área, equipos, actividades, horario, horas hombre, observaciones y firma de quien entrega.
 
-| Solicitud | Tipo | Respuesta del equipo (fundamento · costo · qué queda fuera) |
+**Solicitudes y comentarios:**
+
+| Lo que se planteó | Tipo | Respuesta del equipo (fundamento · costo · qué queda fuera) |
 |---|---|---|
-| Que los datos de los recuadros de abajo (duración, traslado, bloqueo y trabajadores) no queden a la orilla, porque al perforar la hoja para archivarla se pierde el dato de las HH | **Información nueva:** el equipo no sabía que la hoja se perfora por ese lado | Se acepta. **Fundamento:** sin ese dato, la hoja archivada no sirve para revisar las horas. **Costo:** un cambio de estilo, menos de una sesión de trabajo. **Fuera:** nada, porque no cambia el formato ni los datos. Hecho y verificado el 5-12-2026 (sección 0) |
+| Ninguna solicitud de cambio: el formato se acepta como está | No aplica | Se mantiene la versión mostrada |
+| El otro ingeniero contó que hace un tiempo el mandante intentó algo parecido, pero lo dejaron porque **las fotografías saturaban muy rápido el almacenamiento en la nube** | **Información nueva:** el equipo no conocía ese intento ni por qué falló | Confirma que **W1 (fotos de la ART) queda fuera** (sección 5). **Fundamento:** guardar fotos fue lo que hizo fracasar el intento anterior, y el plan gratuito de Supabase tiene poco espacio de archivos. **Costo** de hacerlo bien: almacenamiento, compresión, límites por usuario y políticas nuevas. **Fuera:** las fotos. La app guarda solo texto y la firma (una imagen pequeña, de menos de 200 KB) |
+
+Centrar los recuadros de abajo **no** salió de esta reunión: fue una mejora del equipo (sección 0).
 
 ## 4. Hallazgos
 
@@ -143,7 +152,7 @@ Los 4 que respondieron la pregunta 2 (Participantes 1, 3, 4 y 5) dicen que prefi
 
 ## 5. Mejoras priorizadas (MoSCoW)
 
-El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), con una columna por categoría. Cada tarjeta indica el hallazgo u observación que la originó. Las propuestas iniciales las ordenó la IA (bitácora, Encargo 13). **La clasificación la decidió el equipo** según el impacto (cuánto estorba × a cuántos) y el esfuerzo.
+El tablero está en **GitHub Projects**: [ReporteMtto · Avance 9 MoSCoW](https://github.com/users/aldocastillo-dev/projects/1), con una columna por categoría. Cada tarjeta indica el hallazgo u observación que la originó. Las propuestas iniciales las ordenó la IA (bitácora, Encargo 13). **La clasificación la decidió el equipo** según el impacto (cuánto estorba × a cuántos) y el esfuerzo. El equipo revisó la propuesta completa y no la cambió.
 
 | Mejora | Categoría | Origen | Impacto · esfuerzo |
 |---|---|---|---|
@@ -156,7 +165,7 @@ El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), co
 | **W1** · Adjuntar fotos de la ART o hacer la ART en la app | **WON'T** (limitación conocida) | O1 (P1, P3) | Ver la justificación abajo |
 
 **Limitaciones conocidas (WON'T) y por qué:**
-- **W1 · ART en la app.** La ART es otro documento del mandante, con su propio formato y sus propias firmas, y este MVP digitaliza solo el check list de entrega. Guardar fotos requiere almacenamiento de archivos, políticas nuevas y revisar qué datos de la faena pueden salir en una foto. Lo pidieron 2 de 5, sin patrón. Queda para una versión siguiente, si el mandante lo pide.
+- **W1 · ART en la app.** La ART es otro documento del mandante, con su propio formato y sus propias firmas, y este MVP digitaliza solo el check list de entrega. Guardar fotos requiere almacenamiento de archivos, políticas nuevas y revisar qué datos de la faena pueden salir en una foto. En la reunión con quien decide (sección 3) supimos además que un intento anterior del mandante se dejó porque **las fotos saturaban el almacenamiento**. Lo pidieron 2 de 5, sin patrón. Queda para una versión siguiente, si el mandante lo pide.
 - **Las de la sección 0** siguen fuera, por las razones de esa sección: proyectos para varias empresas, meta configurable, grupos de turno 7x7 y pantalla de cumplimiento.
 
 **Fallas por categoría** (clase 7.2):
@@ -172,7 +181,7 @@ El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), co
 
 ## 6. Iteración y retroalimentación a los participantes
 
-**Qué se cambió y desde qué hallazgo.** Solo las mejoras MUST (M1 a M4, hallazgo H1), en `src/app.js` y `src/styles.css`. Versión: el PR «Avance 9 · Mejoras MUST del hallazgo H1» (`dev` → `main`). No cambia la base de datos, la API ni el documento impreso.
+**Qué se cambió y desde qué hallazgo.** Solo las mejoras MUST (M1 a M4, hallazgo H1), en `src/app.js` y `src/styles.css`. Versión: PR [#18](https://github.com/aldocastillo-dev/checklist-mantenimiento/pull/18) «Avance 9 · Mejoras MUST del hallazgo H1» (`dev` → `main`, 10-12-2026). No cambia la base de datos, la API ni el documento impreso.
 
 **Capturas:** [Superficie, campo «Ubicación o equipo»](img/vf/07-h1-superficie.png) · [ayuda de la OT arriba y aviso bajo «Siguiente»](img/vf/08-h1-ot-y-aviso.png).
 
@@ -184,17 +193,17 @@ El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), co
   - que el aviso «todavía no se envía nada» aparece en el paso 1 y en el paso 2.
 
   Todo lo anterior sigue pasando: documento de 1 y de 4 hojas en Chrome, márgenes de Safari y iPhone, sin señal, permisos y catálogo.
-- **La prueba que detectó cada problema, en la dirección publicada:** los momentos de las sesiones (P1 2:10, P2 1:25, P4 3:50 y P5 1:50 con Superficie), repetidos en el teléfono después del merge. El resultado está en [pruebas.md](pruebas.md), en «Segunda ejecución».
-- **El plan completo (24 filas):** se vuelve a correr entero sobre la versión publicada. El resultado también está en [pruebas.md](pruebas.md).
+- **La prueba que detectó cada problema, en la dirección publicada:** los momentos de las sesiones (P1 2:10, P2 1:25, P4 3:50 y P5 1:50 con Superficie), repetidos en el teléfono después del merge. **Todos pasan** (10-12-2026). El resultado está en [pruebas.md](pruebas.md), en «Segunda ejecución».
+- **El plan completo (24 filas):** se volvió a correr entero sobre la versión publicada. **24 de 24 pasan** (10-12-2026), según [pruebas.md](pruebas.md).
 
-**Ajuste al volver a probar (10-12-2026).** En la dirección publicada, Superficie mostró bien el campo «Ubicación o equipo» (M1). Después, el programador agregó **2 equipos a Superficie desde el catálogo** (Instalación Sigma y Patio de correas), sin cambiar el código. Con eso apareció un caso del mismo hallazgo: esos equipos no tienen sub equipos, así que el sub equipo se escribe a mano, y su indicación seguía **debajo** del campo. Al elegir «Otro (escribir)», el campo aparecía sin ninguna indicación. Se aplicó el mismo criterio de M1 y M2: la indicación va **arriba** de todo campo que se escribe a mano (área, equipo y sub equipo). Va en el PR siguiente, «Avance 9 · H1: indicación arriba al escribir a mano». La prueba automática suma 1 revisión: **57 en total**.
+**Ajuste al volver a probar (10-12-2026).** En la dirección publicada, Superficie mostró bien el campo «Ubicación o equipo» (M1). Después, el programador agregó **2 equipos a Superficie desde el catálogo** (Instalación Sigma y Patio de correas), sin cambiar el código. Con eso apareció un caso del mismo hallazgo: esos equipos no tienen sub equipos, así que el sub equipo se escribe a mano, y su indicación seguía **debajo** del campo. Al elegir «Otro (escribir)», el campo aparecía sin ninguna indicación. Se aplicó el mismo criterio de M1 y M2: la indicación va **arriba** de todo campo que se escribe a mano (área, equipo y sub equipo). Va en el PR [#19](https://github.com/aldocastillo-dev/checklist-mantenimiento/pull/19), «Avance 9 · H1: indicación arriba al escribir a mano» (10-12-2026). La prueba automática suma 1 revisión: **57 en total**.
 
-**Retroalimentación a cada participante.** A cada uno se le escribió por WhatsApp qué cambió a partir de su aporte. En el caso de la ART, se le explicó por qué no entra en esta versión. Las capturas de los mensajes, sin nombres, están en la carpeta del curso.
+**Retroalimentación a cada participante.** A cada uno se le escribió por WhatsApp qué cambió a partir de su aporte. En el caso de la ART, se le explicó por qué no entra en esta versión. Los mensajes se enviaron el **10-12-2026 a las 15:10**, después de publicar los PR #18 y #19. Las capturas, sin nombres ni números, están en la carpeta del curso.
 
 | Participante | Qué se le informó | Medio y fecha |
 |---|---|---|
-| Participante 1 | La ayuda de la OT ahora está arriba del campo, a la vista. La ART con fotos no entra en esta versión, y se le explicó por qué | WhatsApp · pendiente |
-| Participante 2 | La ayuda para pegar desde WhatsApp, y el aviso de que nada se envía hasta el final y se puede volver | WhatsApp · pendiente |
-| Participante 3 | La ART no entra en esta versión, y por qué. La ayuda para imprimir quedó como mejora pendiente (C1) | WhatsApp · pendiente |
-| Participante 4 | El aviso de que nada se envía hasta tocar «Guardar y enviar» y que se puede volver atrás | WhatsApp · pendiente |
-| Participante 5 | Con Superficie ahora aparece un solo campo «Ubicación o equipo», destacado. La ayuda de la OT está arriba del campo | WhatsApp · pendiente |
+| Participante 1 | La ayuda de la OT ahora está arriba del campo, a la vista. La ART con fotos no entra en esta versión, y se le explicó por qué | WhatsApp · 10-12-2026, 15:10 |
+| Participante 2 | La ayuda para pegar desde WhatsApp, y el aviso de que nada se envía hasta el final y se puede volver | WhatsApp · 10-12-2026, 15:10 |
+| Participante 3 | La ART no entra en esta versión, y por qué. La ayuda para imprimir quedó como mejora pendiente (C1) | WhatsApp · 10-12-2026, 15:10 |
+| Participante 4 | El aviso de que nada se envía hasta tocar «Guardar y enviar» y que se puede volver atrás | WhatsApp · 10-12-2026, 15:10 |
+| Participante 5 | Con Superficie ahora aparece un solo campo «Ubicación o equipo», destacado. La ayuda de la OT está arriba del campo | WhatsApp · 10-12-2026, 15:10 |
