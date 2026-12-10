@@ -181,9 +181,10 @@ Herramienta utilizada: Claude (Anthropic).
   - **«Prefieren el digital» (corregido).** No es un hallazgo de falla y es lo que dijeron, no lo que hicieron. Quedó aparte, como declaración, junto al dato observado: 5 de 5 terminaron.
   - **Los pedidos de la ART (traducidos al problema).** «Poder adjuntar fotos de la ART» se tradujo a «la documentación de la entrega sigue repartida». El equipo lo dejó como WON'T: la ART es un documento del mandante, con su propio formato y sus propias firmas.
   - **Ayuda del sub equipo en Superficie (corregido).** Con M1 hecha, la captura de la prueba mostró que el campo del sub equipo seguía diciendo «Este equipo no tiene sub equipos en el catálogo», aunque en Superficie no hay equipo elegido. Ahora dice «Escribe qué equipo o parte se intervino».
+  - **Ayuda debajo del sub equipo escrito a mano (lo encontramos nosotros, no la IA).** Al volver a probar en la dirección publicada, agregamos equipos a Superficie desde el catálogo. Esos equipos no tienen sub equipos, y la indicación para escribirlo a mano seguía **debajo** del campo: el mismo problema de H1, que la IA había corregido solo en la OT y en Superficie. Se aplicó el criterio a todos los campos que se escriben a mano.
   - **Intervenciones del facilitador (agregado por el equipo).** En P2 y P5 se respondió una pregunta. Quedó declarado, y en el análisis cuenta la duda anterior a la respuesta.
   - **Aceptamos** las 4 mejoras MUST tal como se propusieron, porque cada una es menos de una sesión de trabajo y responde al único patrón de la ronda. No todo quedó como MUST: hay una SHOULD (inducción de 5 minutos), una COULD (ayuda para imprimir) y una WON'T (ART).
 - **Cómo se verificó:**
   - Releímos cada fila de hallazgos contra las notas y el minuto de la grabación.
-  - La prueba automática pasa 56 revisiones, 5 de ellas nuevas para H1.
+  - La prueba automática pasa 57 revisiones, 6 de ellas nuevas para H1.
   - El plan completo y los momentos de las sesiones se volvieron a correr en la dirección publicada ([pruebas.md](../pruebas.md), «Segunda ejecución»).

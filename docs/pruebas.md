@@ -123,11 +123,11 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 
 | Momento de la sesión | Qué se comprueba ahora | Resultado |
 |---|---|---|
-| P5 1:50 · Superficie | Al elegir Superficie aparece un solo campo «Ubicación o equipo», destacado y con la ayuda arriba. Si queda vacío, «Siguiente» avisa «Escribe dónde fue el trabajo» | Pendiente |
+| P5 1:50 · Superficie | Al elegir Superficie aparece un solo campo «Ubicación o equipo», destacado y con la ayuda arriba. Si queda vacío, «Siguiente» avisa «Escribe dónde fue el trabajo» | **Pasa** (10-12-2026). Después, el programador agregó 2 equipos a Superficie desde el catálogo; la indicación de los campos que se escriben a mano se subió arriba del campo (validacion.md, sección 6) |
 | P1 2:10 y P5 1:50 · N° de OT | La ayuda «¿No lo tienes a mano? Déjalo vacío…» se ve **antes** del campo. Enviar con la OT vacía funciona | Pendiente |
 | P2 1:25 · pegar el reporte | La ayuda del detalle dice cómo pegar desde WhatsApp. Pegar un texto copiado de WhatsApp funciona | Pendiente |
 | P4 3:50 · pasar de pantalla | Bajo «Siguiente» y «Firmar» se lee «Todavía no se envía nada…». «‹ Atrás» vuelve sin perder lo escrito | Pendiente |
 
 **2. El plan completo (24 filas en 20 pasos, como en la primera ejecución):** pendiente.
 
-**Prueba automática (10-12-2026):** 56 de 56 revisiones pasan (51 anteriores más 5 de H1).
+**Prueba automática (10-12-2026):** 57 de 57 revisiones pasan (51 anteriores más 6 de H1).

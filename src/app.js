@@ -612,16 +612,19 @@
           '<select id="equipo" aria-describedby="err-equipo"' + (d.area ? '' : ' disabled') + '>' +
             (d.area ? opciones(listaEq, a.equipo, true) : '<option value="">Primero elige el área</option>') + '</select>' +
           '<div class="campo" id="wrap-equipoOtro"' + (a.equipo === '__otro' ? '' : ' hidden') + '><label for="equipoOtro">Nombre del equipo *</label>' +
-          '<input type="text" id="equipoOtro" maxlength="80" placeholder="Ej: Correa Nueva" value="' + esc(a.equipoOtro) + '"></div>' +
+          '<p class="ayuda" id="ayuda-equipoOtro">No está en la lista: escríbelo aquí.</p>' +
+          '<input type="text" id="equipoOtro" maxlength="80" aria-describedby="ayuda-equipoOtro" placeholder="Ej: Correa Nueva" value="' + esc(a.equipoOtro) + '"></div>' +
           campoErr('equipo') + '</div>') +
 
       '<div class="campo"><label for="' + (subTexto ? 'subOtro' : 'sub') + '">Equipo de la actividad (sub equipo) *</label>' +
         (subTexto
-          ? '<input type="text" id="subOtro" maxlength="120" aria-describedby="ayuda-sub err-sub" placeholder="Ej: Polea de cola" value="' + esc(a.sub === '__otro' ? a.subOtro : (a.sub || a.subOtro)) + '">' +
-            '<p class="ayuda" id="ayuda-sub">' + (sinListaEq ? 'Escribe qué equipo o parte se intervino, por ejemplo «Bomba de agua».' : (a.equipo ? 'Este equipo no tiene sub equipos en el catálogo: escríbelo.' : 'Primero elige el equipo.')) + '</p>'
+          ? '<p class="ayuda" id="ayuda-sub">' + (sinListaEq ? 'Escribe qué equipo o parte se intervino, por ejemplo «Bomba de agua».'
+                : (a.equipo ? 'Este equipo no tiene sub equipos en la lista: escribe qué parte se intervino, por ejemplo «Polea de cola».' : 'Primero elige el equipo.')) + '</p>' +
+            '<input type="text" id="subOtro" maxlength="120" aria-describedby="ayuda-sub err-sub" placeholder="Ej: Polea de cola" value="' + esc(a.sub === '__otro' ? a.subOtro : (a.sub || a.subOtro)) + '">'
           : '<select id="sub" aria-describedby="err-sub">' + opciones(listaSub, a.sub, true) + '</select>' +
             '<div class="campo" id="wrap-subOtro"' + (a.sub === '__otro' ? '' : ' hidden') + '><label for="subOtro">Nombre del sub equipo *</label>' +
-            '<input type="text" id="subOtro" maxlength="120" placeholder="Ej: Polea de cola" value="' + esc(a.subOtro) + '"></div>') +
+            '<p class="ayuda" id="ayuda-subOtro">No está en la lista: escríbelo aquí.</p>' +
+            '<input type="text" id="subOtro" maxlength="120" aria-describedby="ayuda-subOtro" placeholder="Ej: Polea de cola" value="' + esc(a.subOtro) + '"></div>') +
         campoErr('sub') + '</div>' +
 
       '<div class="campo"><label for="detalle">Detalle realizado *</label>' +
@@ -661,7 +664,8 @@
         '<div class="campo"><label for="area">Área *</label>' +
           '<select id="area" aria-describedby="err-area">' + opciones(areas, d.area, true) + '</select>' +
           '<div class="campo" id="wrap-areaOtra"' + (d.area === '__otro' ? '' : ' hidden') + '><label for="areaOtra">Nombre del área *</label>' +
-          '<input type="text" id="areaOtra" maxlength="80" placeholder="Ej: Taller" value="' + esc(d.areaOtra) + '"></div>' +
+          '<p class="ayuda" id="ayuda-areaOtra">No está en la lista: escríbela aquí.</p>' +
+          '<input type="text" id="areaOtra" maxlength="80" aria-describedby="ayuda-areaOtra" placeholder="Ej: Taller" value="' + esc(d.areaOtra) + '"></div>' +
           campoErr('area') + '</div>' +
 
         '<div class="fila-2">' +
