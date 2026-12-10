@@ -1,6 +1,6 @@
 # Validación del MVP · ReporteMtto (Avance 9)
 
-Este documento reúne la ronda de validación con usuarios, los hallazgos, la priorización y las mejoras del Avance 9. Las secciones 1 a 6 se completan durante y después de las sesiones (del 7 al 14 de diciembre). Las grabaciones y los consentimientos firmados **no están en el repositorio**: están en la subcarpeta del equipo en la carpeta del curso en Google Drive. Aquí cada persona figura como «Participante N».
+Este documento reúne la ronda de validación con usuarios, los hallazgos, la priorización y las mejoras del Avance 9. Las secciones 2 a 6 se completaron con las sesiones, la reunión con quien decide y la iteración. Las grabaciones y los consentimientos firmados **no están en el repositorio**: están en la subcarpeta del equipo en la carpeta del curso en Google Drive. Aquí cada persona figura como «Participante N».
 
 ## 0. Mejoras hechas antes de la validación (declaradas)
 
@@ -84,20 +84,115 @@ Tareas, guion y condiciones: [guion-sesiones.md](guion-sesiones.md).
 
 Como este supervisor ya conocía la app por las pruebas previas, si participa en la ronda queda declarado en su hoja de registro. Lo que haga más rápido o sin dudar se toma con cuidado en el análisis.
 
-Las hojas de registro de cada participante se agregan aquí, sin nombres, como «Participante 1» a «Participante 5».
+### Hojas de registro (sin nombres)
+
+**Sesiones:** 5 participantes del perfil de usuario: 4 capataces y 1 supervisor de la empresa contratista. Cada uno registró una actividad real de su turno en la versión publicada desde `main` (PR #13), con su propia cuenta. Las sesiones se hicieron el 4 y el 5 de diciembre de 2026, todas sobre la **misma versión**: los ajustes del 5-12 (sección 0) se publicaron después de la última sesión. Las grabaciones de pantalla y los 5 consentimientos firmados están en la carpeta del curso en Drive.
+
+**Tareas:** (1) registrar la actividad del turno y enviarla; (2) abrir el documento e imprimirlo o guardarlo como PDF. **Preguntas al final:** (1) ¿qué le costó?; (2) ¿usaría la app en vez del papel?
+
+| Participante | Cargo | Terminó el reporte | Lo que **hizo** (observado en la grabación) | Lo que **dijo** |
+|---|---|---|---|---|
+| Participante 1 | Capataz | Sí, solo | Se detuvo en el N° de OT porque no la tenía a mano (**2:10**). Leyó la ayuda de debajo del campo, que dice que se puede dejar vacío, y siguió | «No me costó, está todo explicado». Prefiere el digital, «es más cómodo». Pidió poder adjuntar **fotos de la ART** para entregar toda la documentación digital |
+| Participante 2 | Capataz | Sí, **con ayuda** | Dudó al escribir la actividad mientras copiaba su reporte desde WhatsApp (**1:25**). No leyó las indicaciones de la pantalla e hizo preguntas que la app ya respondía | «Me costó hacerlo por primera vez». No respondió la pregunta 2 |
+| Participante 3 | Capataz | Sí, solo | Completó el reporte sin detenerse. Dudó solo al imprimir el documento, por poca costumbre con el teléfono más que por la app | «Nada, está sencilla y se entiende bien». Prefiere el digital, «se ahorra tiempo». Preguntó si la **ART** se podría hacer de la misma forma |
+| Participante 4 | Capataz | Sí, solo | Dudó al pasar de una pantalla a la siguiente (**3:50**). En cada paso preguntaba si lo estaba haciendo bien, pero siguió solo y lo hizo bien | «Nada». El digital «está más fácil» |
+| Participante 5 | Supervisor | Sí, solo | Preguntó qué hacer con la OT (**1:50**). Eligió el área **Superficie**, que no tiene equipos en la lista: pasó por alto el campo que aparece para escribir la ubicación y, al tocar «Siguiente», le salió el aviso. Lo leyó y lo completó solo | «Me costó la identificación cuando no es un punto de la planta (Superficie). Lo demás, las actividades y el horario, sin problema». En digital «se facilita mucho más» |
+
+**Intervenciones del facilitador (declaradas).** La consigna era no ayudar, pero en dos sesiones se respondió una pregunta:
+- **Participante 2:** se le respondieron preguntas sobre el funcionamiento. Por eso figura «con ayuda».
+- **Participante 5:** a la pregunta por la OT se le dijo «déjala pendiente», en vez de dejar que encontrara la ayuda.
+
+En el análisis cuenta la duda **antes** de la intervención, que es lo que mostró la grabación.
 
 ## 3. Reunión con quien decide
 
-Se completa después de la reunión.
+**Con quién y cuándo:** el jefe del área de mantenimiento del mandante (Codelco), que decide si el documento que genera la app se acepta en su área. Reunión presencial en faena, el 5-12-2026, después de las sesiones.
+
+**Qué se mostró:** la app funcionando en el teléfono, sin informe ni presentación. Un checklist real enviado, su documento en el formato oficial y la impresión.
+
+**Contraste con los criterios de aceptación:**
+- **CA del documento (HU-04):** el documento sale en el formato validado por el mandante, con los mismos recuadros. Él **estuvo de acuerdo con que se use el formato** generado por la app.
+- **Datos que necesita su área:** área, equipos, actividades, horario, horas hombre y firma de quien entrega. No pidió datos nuevos.
+
+| Solicitud | Tipo | Respuesta del equipo (fundamento · costo · qué queda fuera) |
+|---|---|---|
+| Que los datos de los recuadros de abajo (duración, traslado, bloqueo y trabajadores) no queden a la orilla, porque al perforar la hoja para archivarla se pierde el dato de las HH | **Información nueva:** el equipo no sabía que la hoja se perfora por ese lado | Se acepta. **Fundamento:** sin ese dato, la hoja archivada no sirve para revisar las horas. **Costo:** un cambio de estilo, menos de una sesión de trabajo. **Fuera:** nada, porque no cambia el formato ni los datos. Hecho y verificado el 5-12-2026 (sección 0) |
 
 ## 4. Hallazgos
 
-Se completa después de las sesiones (un hallazgo por patrón observado en 3 o más participantes, con sus cuatro atributos).
+Un hallazgo es un mismo problema observado en **3 o más** participantes. Lo observado en menos queda como observación, sin hallazgo. Severidad: **bloquea** (no puede terminar), **entorpece** (termina con dudas, errores o ayuda) o **estético**.
+
+### H1 · Los participantes se detienen en campos y pasos que la app ya explica
+
+| Qué falla | A cuántos | Cuánto estorba | Dónde está la prueba |
+|---|---|---|---|
+| Se detienen o preguntan en el N° de OT, en el campo de ubicación de un área sin equipos, al pegar su reporte y al avanzar de pantalla. La respuesta estaba escrita en la pantalla, pero debajo del campo o sin destacar | **4 de 5** (Participantes 1, 2, 4 y 5) | **Entorpece:** los 4 terminaron, uno con ayuda | P1 **2:10** (OT) · P2 **1:25** (pegar desde WhatsApp) · P4 **3:50** (pasar de pantalla) · P5 **1:50** (OT) y, después, el campo de ubicación de Superficie |
+
+**Insight:** en terreno se lee lo que está **antes** del campo, no lo que está debajo. Una ayuda escrita bajo el campo se encuentra recién después de dudar o de equivocarse. Y quien teme equivocarse duda al avanzar porque la app no le dice que todavía no se envía nada y que puede volver.
+
+### Lo que declararon (no es un hallazgo de falla)
+
+Los 4 que respondieron la pregunta 2 (Participantes 1, 3, 4 y 5) dicen que prefieren el reporte digital al papel: «más cómodo», «se ahorra tiempo», «más fácil». Es lo que **dijeron**, no lo que se observó. Lo que sí se observó es que **5 de 5 terminaron el reporte** con una actividad real.
+
+### Observaciones bajo el umbral (menos de 3 participantes)
+
+| Observación | Participantes | Problema detrás del pedido |
+|---|---|---|
+| O1 · Adjuntar fotos de la ART o hacer la ART en la app | 2 de 5 (P1 y P3) | La documentación de la entrega sigue repartida entre el papel y la app: la ART va aparte |
+| O2 · Duda al imprimir o guardar el PDF desde el teléfono | 1 de 5 (P3) | Poca costumbre con «Compartir → Imprimir» en el teléfono |
 
 ## 5. Mejoras priorizadas (MoSCoW)
 
-Se completa después de las sesiones, vinculando cada mejora a su hallazgo.
+El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), con una columna por categoría. Cada tarjeta indica el hallazgo u observación que la originó. Las propuestas iniciales las ordenó la IA (bitácora, Encargo 13). **La clasificación la decidió el equipo** según el impacto (cuánto estorba × a cuántos) y el esfuerzo.
+
+| Mejora | Categoría | Origen | Impacto · esfuerzo |
+|---|---|---|---|
+| **M1** · Área sin equipos (ej. Superficie): en vez de la lista vacía, un solo campo «Ubicación o equipo *», destacado, con la ayuda arriba y el cursor ahí. Si queda vacío, el aviso dice qué escribir | **MUST** | H1 (P5) | Entorpece a 4 de 5 · menos de 1 sesión |
+| **M2** · La ayuda del N° de OT («¿No lo tienes a mano? Déjalo vacío: el programador lo completa después») pasa **arriba** del campo | **MUST** | H1 (P1, P5) | Entorpece a 4 de 5 · menos de 1 sesión |
+| **M3** · Bajo «Siguiente» y «Firmar»: «Todavía no se envía nada: puedes volver atrás y corregir. Se envía recién al tocar «Guardar y enviar»» | **MUST** | H1 (P4, P2) | Entorpece a 4 de 5 · menos de 1 sesión |
+| **M4** · La ayuda del detalle dice cómo pegar desde **WhatsApp** («mantén el dedo… Copiar… Pegar») | **MUST** | H1 (P2) | Entorpece a 4 de 5 · menos de 1 sesión |
+| **S1** · Inducción de 5 minutos en la charla de inicio de turno, con una hoja de una página (cómo entrar, los 3 pasos, la OT puede quedar vacía, cómo imprimir). Tareas: hoja, charla con cada cuadrilla, cuenta para cada capataz | **SHOULD** | H1 (P2: «la primera vez») | Ayuda a quien entra por primera vez · 1 a 2 sesiones, fuera del código |
+| **C1** · En la pantalla del documento, una ayuda corta para imprimir o guardar el PDF según el teléfono (Android / iPhone) | **COULD** | O2 (P3) | 1 de 5 · menos de 1 sesión |
+| **W1** · Adjuntar fotos de la ART o hacer la ART en la app | **WON'T** (limitación conocida) | O1 (P1, P3) | Ver la justificación abajo |
+
+**Limitaciones conocidas (WON'T) y por qué:**
+- **W1 · ART en la app.** La ART es otro documento del mandante, con su propio formato y sus propias firmas, y este MVP digitaliza solo el check list de entrega. Guardar fotos requiere almacenamiento de archivos, políticas nuevas y revisar qué datos de la faena pueden salir en una foto. Lo pidieron 2 de 5, sin patrón. Queda para una versión siguiente, si el mandante lo pide.
+- **Las de la sección 0** siguen fuera, por las razones de esa sección: proyectos para varias empresas, meta configurable, grupos de turno 7x7 y pantalla de cumplimiento.
+
+**Fallas por categoría** (clase 7.2):
+
+| Falla u observación | Categoría | Estado |
+|---|---|---|
+| F-1 · Checklist duplicado al volver atrás desde la impresión | Corrección inmediata | Cerrada antes de las sesiones ([pruebas.md](pruebas.md)) |
+| F-2 · Segunda página en blanco al guardar el PDF en el iPhone | Corrección inmediata | Cerrada antes de las sesiones |
+| F-3 · El final de la hoja pasaba a otra página en el iPhone | Corrección inmediata | Cerrada antes de las sesiones |
+| H1 · Dudas en campos y pasos que la app ya explica | Corrección inmediata | M1 a M4 implementadas (sección 6) |
+| O2 · Duda al imprimir desde el teléfono | Pendiente | C1 en el tablero |
+| O1 · ART en la app | Limitación conocida | W1 |
 
 ## 6. Iteración y retroalimentación a los participantes
 
-Se completa al implementar las mejoras MUST.
+**Qué se cambió y desde qué hallazgo.** Solo las mejoras MUST (M1 a M4, hallazgo H1), en `src/app.js` y `src/styles.css`. Versión: el PR «Avance 9 · Mejoras MUST del hallazgo H1» (`dev` → `main`). No cambia la base de datos, la API ni el documento impreso.
+
+**Capturas:** [Superficie, campo «Ubicación o equipo»](img/vf/07-h1-superficie.png) · [ayuda de la OT arriba y aviso bajo «Siguiente»](img/vf/08-h1-ot-y-aviso.png).
+
+**Se volvió a probar:**
+- **La prueba automática en el navegador** pasa **56 revisiones** (51 anteriores más 5 nuevas de H1). Las nuevas comprueban:
+  - que con Superficie aparece un solo campo «Ubicación o equipo», con el cursor ahí;
+  - que, si queda vacío, el aviso dice qué escribir;
+  - que la ayuda de la OT está arriba del campo;
+  - que el aviso «todavía no se envía nada» aparece en el paso 1 y en el paso 2.
+
+  Todo lo anterior sigue pasando: documento de 1 y de 4 hojas en Chrome, márgenes de Safari y iPhone, sin señal, permisos y catálogo.
+- **La prueba que detectó cada problema, en la dirección publicada:** los momentos de las sesiones (P1 2:10, P2 1:25, P4 3:50 y P5 1:50 con Superficie), repetidos en el teléfono después del merge. El resultado está en [pruebas.md](pruebas.md), en «Segunda ejecución».
+- **El plan completo (24 filas):** se vuelve a correr entero sobre la versión publicada. El resultado también está en [pruebas.md](pruebas.md).
+
+**Retroalimentación a cada participante.** A cada uno se le escribió por WhatsApp qué cambió a partir de su aporte. En el caso de la ART, se le explicó por qué no entra en esta versión. Las capturas de los mensajes, sin nombres, están en la carpeta del curso.
+
+| Participante | Qué se le informó | Medio y fecha |
+|---|---|---|
+| Participante 1 | La ayuda de la OT ahora está arriba del campo, a la vista. La ART con fotos no entra en esta versión, y se le explicó por qué | WhatsApp · pendiente |
+| Participante 2 | La ayuda para pegar desde WhatsApp, y el aviso de que nada se envía hasta el final y se puede volver | WhatsApp · pendiente |
+| Participante 3 | La ART no entra en esta versión, y por qué. La ayuda para imprimir quedó como mejora pendiente (C1) | WhatsApp · pendiente |
+| Participante 4 | El aviso de que nada se envía hasta tocar «Guardar y enviar» y que se puede volver atrás | WhatsApp · pendiente |
+| Participante 5 | Con Superficie ahora aparece un solo campo «Ubicación o equipo», destacado. La ayuda de la OT está arriba del campo | WhatsApp · pendiente |

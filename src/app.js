@@ -600,18 +600,25 @@
     return '<fieldset class="act-form" id="act-abierta">' +
       '<legend>Actividad ' + (i + 1) + (d.acts.length > 1 ? ' de ' + d.acts.length : '') + '</legend>' +
 
-      '<div class="campo"><label for="equipo">Equipo *</label>' +
-        '<select id="equipo" aria-describedby="err-equipo"' + (d.area ? '' : ' disabled') + '>' +
-          (d.area ? opciones(listaEq, a.equipo, true) : '<option value="">Primero elige el área</option>') + '</select>' +
-        (sinListaEq ? '<p class="ayuda">Esta área no tiene equipos en el catálogo: elige «Otro (escribir)».</p>' : '') +
-        '<div class="campo" id="wrap-equipoOtro"' + (a.equipo === '__otro' ? '' : ' hidden') + '><label for="equipoOtro">Nombre del equipo *</label>' +
-        '<input type="text" id="equipoOtro" maxlength="80" placeholder="Ej: Correa Nueva" value="' + esc(a.equipoOtro) + '"></div>' +
-        campoErr('equipo') + '</div>' +
+      // Área sin equipos en el catálogo (ej. Superficie): no se muestra la lista, solo el campo para escribir
+      // dónde fue el trabajo, con su ayuda arriba (hallazgo H1 de la validación, Participante 5).
+      (sinListaEq
+        ? '<div class="campo campo-destacado"><label for="equipoOtro">Ubicación o equipo *</label>' +
+          '<p class="ayuda" id="ayuda-ubic">«' + esc(areaFinal(d)) + '» no tiene equipos en la lista: escribe dónde fue el trabajo, por ejemplo «Camino de acceso a chancado».</p>' +
+          '<select id="equipo" hidden>' + opciones(listaEq, a.equipo, true) + '</select>' +
+          '<div id="wrap-equipoOtro"><input type="text" id="equipoOtro" maxlength="80" aria-describedby="ayuda-ubic err-equipo" placeholder="Escribe la ubicación o el equipo" value="' + esc(a.equipoOtro) + '"></div>' +
+          campoErr('equipo') + '</div>'
+        : '<div class="campo"><label for="equipo">Equipo *</label>' +
+          '<select id="equipo" aria-describedby="err-equipo"' + (d.area ? '' : ' disabled') + '>' +
+            (d.area ? opciones(listaEq, a.equipo, true) : '<option value="">Primero elige el área</option>') + '</select>' +
+          '<div class="campo" id="wrap-equipoOtro"' + (a.equipo === '__otro' ? '' : ' hidden') + '><label for="equipoOtro">Nombre del equipo *</label>' +
+          '<input type="text" id="equipoOtro" maxlength="80" placeholder="Ej: Correa Nueva" value="' + esc(a.equipoOtro) + '"></div>' +
+          campoErr('equipo') + '</div>') +
 
       '<div class="campo"><label for="' + (subTexto ? 'subOtro' : 'sub') + '">Equipo de la actividad (sub equipo) *</label>' +
         (subTexto
           ? '<input type="text" id="subOtro" maxlength="120" aria-describedby="ayuda-sub err-sub" placeholder="Ej: Polea de cola" value="' + esc(a.sub === '__otro' ? a.subOtro : (a.sub || a.subOtro)) + '">' +
-            '<p class="ayuda" id="ayuda-sub">' + (a.equipo ? 'Este equipo no tiene sub equipos en el catálogo: escríbelo.' : 'Primero elige el equipo.') + '</p>'
+            '<p class="ayuda" id="ayuda-sub">' + (sinListaEq ? 'Escribe qué equipo o parte se intervino, por ejemplo «Bomba de agua».' : (a.equipo ? 'Este equipo no tiene sub equipos en el catálogo: escríbelo.' : 'Primero elige el equipo.')) + '</p>'
           : '<select id="sub" aria-describedby="err-sub">' + opciones(listaSub, a.sub, true) + '</select>' +
             '<div class="campo" id="wrap-subOtro"' + (a.sub === '__otro' ? '' : ' hidden') + '><label for="subOtro">Nombre del sub equipo *</label>' +
             '<input type="text" id="subOtro" maxlength="120" placeholder="Ej: Polea de cola" value="' + esc(a.subOtro) + '"></div>') +
@@ -619,7 +626,7 @@
 
       '<div class="campo"><label for="detalle">Detalle realizado *</label>' +
         '<textarea id="detalle" maxlength="2000" aria-describedby="ayuda-det err-detalle" placeholder="Escribe o pega aquí lo que se hizo">' + esc(a.detalle) + '</textarea>' +
-        '<p class="ayuda" id="ayuda-det">Puedes pegar el reporte que ya tienes escrito en las notas de tu teléfono.</p>' + campoErr('detalle') + '</div>' +
+        '<p class="ayuda" id="ayuda-det">Puedes pegar el reporte que ya tienes escrito en WhatsApp o en las notas del teléfono: mantén el dedo sobre el texto, «Copiar», y aquí «Pegar».</p>' + campoErr('detalle') + '</div>' +
 
       '<div class="campo"><label for="inicio">Hora inicio *</label>' +
         '<div class="fila"><input type="text" inputmode="numeric" maxlength="5" autocomplete="off" class="hora" id="inicio" placeholder="HH:MM" aria-describedby="ayuda-hora err-inicio" value="' + esc(a.inicio) + '">' +
@@ -631,8 +638,9 @@
         '<p class="ayuda" id="ayuda-hora">Horas de 0 a 23, por ejemplo 14:00 o 22:40. Puedes escribir solo los números: 1400.</p></div>' +
 
       '<div class="campo"><label for="n_ot">N° OT SAP <span class="opc">(opcional)</span></label>' +
+        '<p class="ayuda" id="ayuda-ot">¿No lo tienes a mano? Déjalo vacío: el programador lo completa después.</p>' +
         '<input type="text" inputmode="numeric" id="n_ot" aria-describedby="ayuda-ot err-n_ot" placeholder="Ej: 111254880" value="' + esc(a.n_ot) + '">' +
-        '<p class="ayuda" id="ayuda-ot">Si aún no lo tienes, déjalo vacío: el programador lo completa.</p>' + campoErr('n_ot') + '</div>' +
+        campoErr('n_ot') + '</div>' +
       '</fieldset>';
   }
 
@@ -674,6 +682,7 @@
           : '<p class="ayuda">Llegaste al máximo de ' + MAX_ACT + ' actividades: envía las demás en otro checklist.</p>') +
 
         '<div class="acciones"><button type="submit" class="btn-primario">Siguiente</button></div>' +
+        '<p class="ayuda centro aviso-avance">Todavía no se envía nada: puedes volver atrás y corregir. Se envía recién al tocar «Guardar y enviar».</p>' +
       '</form>';
 
     var a = d.acts[d.abierta];
@@ -702,7 +711,7 @@
       var lista = (d.area && d.area !== '__otro') ? equiposCat(areaFinal(d)) : [];
       if (d.area && lista.length === 0) d.acts.forEach(function (x) { x.equipo = '__otro'; });
       if (habiaEquipos) toast('Cambiaste el área: elige de nuevo el equipo de cada actividad.');
-      redibujar(d.area === '__otro' ? 'areaOtra' : 'equipo');
+      redibujar(d.area === '__otro' ? 'areaOtra' : (d.area && lista.length === 0 ? 'equipoOtro' : 'equipo'));
     });
     $('#equipo').addEventListener('change', function () {
       guardar(); a.sub = ''; a.subOtro = '';
@@ -819,7 +828,8 @@
   function validarAct(a, d) {
     var errs = {};
     if (!a.equipo) errs.equipo = d.area ? 'Elige el equipo de la lista, o «Otro (escribir)» si no aparece.' : 'Primero elige el área, y después el equipo.';
-    else if (a.equipo === '__otro' && !a.equipoOtro.trim()) errs.equipo = 'Escribe el nombre del equipo.';
+    else if (a.equipo === '__otro' && !a.equipoOtro.trim()) errs.equipo = (d.area && d.area !== '__otro' && equiposCat(areaFinal(d)).length === 0)
+      ? 'Escribe dónde fue el trabajo: la ubicación o el equipo.' : 'Escribe el nombre del equipo.';
     var sub = a.sub === '__otro' ? a.subOtro.trim() : a.sub;
     if (!sub) errs.sub = a.sub === '' ? 'Elige el sub equipo de la lista, o «Otro (escribir)» si no aparece.' : 'Escribe el equipo de la actividad, por ejemplo «Polea de cola».';
     if (!a.detalle.trim()) errs.detalle = 'Escribe lo que se hizo en la actividad, o pega tu reporte.';
@@ -877,6 +887,7 @@
         '<div id="cruces-p2"></div>' +
 
         '<div class="acciones"><button type="submit" class="btn-primario">Firmar</button></div>' +
+        '<p class="ayuda centro aviso-avance">Todavía no se envía nada: puedes volver atrás y corregir. Se envía recién al tocar «Guardar y enviar».</p>' +
       '</form>';
 
     function leer() {
