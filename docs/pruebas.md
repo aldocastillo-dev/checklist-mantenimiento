@@ -117,17 +117,17 @@ Cada falla se registra como **Issue** en GitHub con los seis campos de la ficha:
 
 ### Segunda ejecución, después de las mejoras MUST (hallazgo H1)
 
-**Versión:** la dirección publicada desde `main` después del PR «Avance 9 · Mejoras MUST del hallazgo H1».
+**Versión:** la dirección publicada desde `main` después de los PR [#18](https://github.com/aldocastillo-dev/checklist-mantenimiento/pull/18) y [#19](https://github.com/aldocastillo-dev/checklist-mantenimiento/pull/19) (mejoras MUST del hallazgo H1).
 
 **1. La prueba que detectó cada problema** (los momentos de las sesiones, repetidos en el teléfono):
 
 | Momento de la sesión | Qué se comprueba ahora | Resultado |
 |---|---|---|
 | P5 1:50 · Superficie | Al elegir Superficie aparece un solo campo «Ubicación o equipo», destacado y con la ayuda arriba. Si queda vacío, «Siguiente» avisa «Escribe dónde fue el trabajo» | **Pasa** (10-12-2026). Después, el programador agregó 2 equipos a Superficie desde el catálogo; la indicación de los campos que se escriben a mano se subió arriba del campo (validacion.md, sección 6) |
-| P1 2:10 y P5 1:50 · N° de OT | La ayuda «¿No lo tienes a mano? Déjalo vacío…» se ve **antes** del campo. Enviar con la OT vacía funciona | Pendiente |
-| P2 1:25 · pegar el reporte | La ayuda del detalle dice cómo pegar desde WhatsApp. Pegar un texto copiado de WhatsApp funciona | Pendiente |
-| P4 3:50 · pasar de pantalla | Bajo «Siguiente» y «Firmar» se lee «Todavía no se envía nada…». «‹ Atrás» vuelve sin perder lo escrito | Pendiente |
+| P1 2:10 y P5 1:50 · N° de OT | La ayuda «¿No lo tienes a mano? Déjalo vacío…» se ve **antes** del campo. Enviar con la OT vacía funciona | **Pasa** (10-12-2026) |
+| P2 1:25 · pegar el reporte | La ayuda del detalle dice cómo pegar desde WhatsApp. Pegar un texto copiado de WhatsApp funciona | **Pasa** (10-12-2026) |
+| P4 3:50 · pasar de pantalla | Bajo «Siguiente» y «Firmar» se lee «Todavía no se envía nada…». «‹ Atrás» vuelve sin perder lo escrito | **Pasa** (10-12-2026) |
 
-**2. El plan completo (24 filas en 20 pasos, como en la primera ejecución):** pendiente.
+**2. El plan completo (24 filas en 20 pasos, como en la primera ejecución):** corrido el 10-12-2026 en la dirección publicada, con las cuentas de prueba de supervisor y programador. **24 de 24 pasan.** No se abrieron fallas nuevas, y los checklists de prueba se anularon con el motivo «Prueba del plan».
 
 **Prueba automática (10-12-2026):** 57 de 57 revisiones pasan (51 anteriores más 6 de H1).
