@@ -177,7 +177,7 @@ El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), co
 **Capturas:** [Superficie, campo «Ubicación o equipo»](img/vf/07-h1-superficie.png) · [ayuda de la OT arriba y aviso bajo «Siguiente»](img/vf/08-h1-ot-y-aviso.png).
 
 **Se volvió a probar:**
-- **La prueba automática en el navegador** pasa **56 revisiones** (51 anteriores más 5 nuevas de H1). Las nuevas comprueban:
+- **La prueba automática en el navegador** pasa **56 revisiones** (51 anteriores más 5 nuevas de H1; 57 con el ajuste de abajo). Las nuevas comprueban:
   - que con Superficie aparece un solo campo «Ubicación o equipo», con el cursor ahí;
   - que, si queda vacío, el aviso dice qué escribir;
   - que la ayuda de la OT está arriba del campo;
@@ -186,6 +186,8 @@ El tablero está en **GitHub Projects** («ReporteMtto · Avance 9 MoSCoW»), co
   Todo lo anterior sigue pasando: documento de 1 y de 4 hojas en Chrome, márgenes de Safari y iPhone, sin señal, permisos y catálogo.
 - **La prueba que detectó cada problema, en la dirección publicada:** los momentos de las sesiones (P1 2:10, P2 1:25, P4 3:50 y P5 1:50 con Superficie), repetidos en el teléfono después del merge. El resultado está en [pruebas.md](pruebas.md), en «Segunda ejecución».
 - **El plan completo (24 filas):** se vuelve a correr entero sobre la versión publicada. El resultado también está en [pruebas.md](pruebas.md).
+
+**Ajuste al volver a probar (10-12-2026).** En la dirección publicada, Superficie mostró bien el campo «Ubicación o equipo» (M1). Después, el programador agregó **2 equipos a Superficie desde el catálogo** (Instalación Sigma y Patio de correas), sin cambiar el código. Con eso apareció un caso del mismo hallazgo: esos equipos no tienen sub equipos, así que el sub equipo se escribe a mano, y su indicación seguía **debajo** del campo. Al elegir «Otro (escribir)», el campo aparecía sin ninguna indicación. Se aplicó el mismo criterio de M1 y M2: la indicación va **arriba** de todo campo que se escribe a mano (área, equipo y sub equipo). Va en el PR siguiente, «Avance 9 · H1: indicación arriba al escribir a mano». La prueba automática suma 1 revisión: **57 en total**.
 
 **Retroalimentación a cada participante.** A cada uno se le escribió por WhatsApp qué cambió a partir de su aporte. En el caso de la ART, se le explicó por qué no entra en esta versión. Las capturas de los mensajes, sin nombres, están en la carpeta del curso.
 
