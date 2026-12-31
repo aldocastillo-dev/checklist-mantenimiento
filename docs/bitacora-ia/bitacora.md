@@ -190,3 +190,32 @@ Herramienta utilizada: Claude (Anthropic).
   - Releímos cada fila de hallazgos contra las notas y el minuto de la grabación.
   - La prueba automática pasa 57 revisiones, 6 de ellas nuevas para H1.
   - El plan completo y los momentos de las sesiones se volvieron a correr en la dirección publicada ([pruebas.md](../pruebas.md), «Segunda ejecución»).
+
+## Encargo 14: Documentación y continuidad (Avance 10)
+**Encargo al agente (contexto, intención, restricciones y verificación):**
+- **Contexto:** el MVP está publicado y lo usa el Turno A desde las sesiones de diciembre. El README había crecido con cada avance y mezclaba portada, instalación e historia del curso. Faltaban la guía de uso, la guía técnica y lo de la clase 8.1.
+- **Intención:** separar tres documentos para tres lectores (README para quien llega, guía de uso para quien opera, guía técnica para quien mantiene) y escribir la continuidad: roadmap por condiciones, mapa de actores, matriz RACI, condiciones para el piloto y su diseño en cinco definiciones.
+- **Restricciones:**
+  - La guía de uso, en las palabras de capataces y supervisores, ordenada por tareas, sin jerga.
+  - Capturas solo con datos inventados.
+  - Ninguna clave ni nombre real de usuarios en el repositorio.
+  - Los límites, como aviso destacado y no en una nota final.
+  - Los datos del turno y del piloto, solo los que dio el equipo; lo que es propuesta se marca como propuesta.
+- **Verificación:**
+  - Revisar con un script que cada enlace y ancla de los cuatro documentos lleve a un archivo o título que existe.
+  - Contrastar cada paso de la guía de uso con los nombres de los botones en `src/app.js`.
+  - Prueba del computador ajeno sobre la guía técnica, hecha por alguien que no conoce el proyecto.
+
+**Registro:**
+- **Objetivo:** dejar el proyecto legible y repetible sin sus autores, y con su continuidad escrita.
+- **Instrucción entregada:** el encargo de arriba, con el README anterior, `docs/arquitectura.md`, `docs/permisos.md`, `docs/validacion.md`, las presentaciones 8.1 y 9.1/9.2 del curso y los datos del turno que entregó Aldo.
+- **Respuesta obtenida:** README nuevo, `docs/guia-uso.md`, `docs/guia-tecnica.md` y `docs/continuidad.md`.
+- **Qué se aceptó y qué se corrigió:**
+  - **El alcance del piloto (corregido por el equipo).** La IA propuso un piloto «con todas las cuadrillas del contrato». Aldo lo acotó al Turno A, que ya lo usa, con su dotación real: por turno, 2 supervisores, 4 capataces mecánicos, 1 de andamio y 1 hidráulico (16 personas en día y noche).
+  - **El borrador del checklist (corregido por el equipo).** Para la demo del pitch, la IA asumió que lo escrito quedaba guardado en el navegador. Aldo dijo que no es así; se revisó el código y el borrador vive solo en la pestaña. Quedó como aviso en la guía de uso y como deuda técnica.
+  - **La recuperación de contraseña por correo (verificado).** La IA propuso usar correos reales para restablecer contraseñas. Al revisar la documentación de Supabase, su servicio de correo de fábrica no envía a direcciones fuera del equipo del proyecto. Se dejó como deuda técnica, con lo que haría falta.
+  - **Las pruebas automáticas (aclarado).** La retroalimentación del Avance 7 pidió subir los scripts o indicar dónde se corrieron. Quedó escrito en la guía técnica que los corrió el agente de IA en su propio entorno, contra una copia local de la base, y que subirlos es un pendiente.
+- **Cómo se verificó:**
+  - El script de enlaces no encontró rutas ni anclas rotas.
+  - Los botones nombrados en la guía de uso coinciden con los de `src/app.js` (Entrar, Siguiente, Firmar, Limpiar, Guardar y enviar, Ver documento para imprimir, Marcar como recibido, Guardar N° de OT, Anular).
+  - La prueba del computador ajeno queda pendiente y su tabla, vacía, en la guía técnica, para registrar dónde se trabe quien la haga.
