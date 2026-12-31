@@ -428,3 +428,131 @@ begin
     insert into public.catalogo (tipo, padre, nombre) values ('equipo', a_tp, e);
   end loop;
 end $$;
+
+------------------------------------------------------------------------------------------------
+-- 6. Mejoras del programador (enero 2027): editar un checklist con registro de cambios
+------------------------------------------------------------------------------------------------
+-- Historial: cada dato que cambia en un checklist o en una actividad queda anotado, con quién, cuándo y por qué.
+-- Lo escriben solo los triggers de la base (nadie lo puede insertar, cambiar ni borrar a mano).
+create table if not exists public.cambios (
+  id           bigint generated always as identity primary key,
+  id_checklist bigint not null references public.checklists (id_checklist),
+  id_actividad bigint references public.actividades (id_actividad),
+  campo        text   not null,
+  antes        text,
+  despues      text,
+  motivo       text,
+  hecho_por    uuid   references auth.users (id),
+  hecho_en     timestamptz not null default now()
+);
+create index if not exists cambios_checklist on public.cambios (id_checklist, hecho_en desc);
+
+-- Anota en «cambios» los datos que cambiaron. El motivo lo deja la operación editar_reporte en la transacción.
+create or replace function public.registrar_cambios() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare k text; a text; d text; v_motivo text := nullif(current_setting('reportemtto.motivo', true), '');
+  cols text[] := case tg_table_name
+    when 'checklists' then array['area', 'fecha_turno', 'turno', 'observaciones', 'n_trabajadores', 'min_traslado', 'min_espera_bloqueo', 'n_ot']
+    else array['equipo', 'equipo_actividad', 'detalle_realizado', 'hora_inicio', 'hora_termino', 'n_ot'] end;
+begin
+  foreach k in array cols loop
+    a := to_jsonb(old) ->> k; d := to_jsonb(new) ->> k;
+    if a is distinct from d then
+      insert into public.cambios (id_checklist, id_actividad, campo, antes, despues, motivo, hecho_por)
+      values (new.id_checklist, (to_jsonb(new) ->> 'id_actividad')::bigint, k, a, d, v_motivo, auth.uid());
+    end if;
+  end loop;
+  return null;
+end $$;
+revoke all on function public.registrar_cambios() from public, anon, authenticated;
+drop trigger if exists checklists_cambios on public.checklists;
+create trigger checklists_cambios after update on public.checklists
+  for each row execute function public.registrar_cambios();
+drop trigger if exists actividades_cambios on public.actividades;
+create trigger actividades_cambios after update on public.actividades
+  for each row execute function public.registrar_cambios();
+
+-- Los datos del reporte solo los cambia el programador (y el administrador desde Supabase). Al supervisor la base no
+-- lo deja, aunque mande la petición directo: solo puede anular el suyo mientras esté enviado.
+create or replace function public.solo_programador_edita() returns trigger
+language plpgsql set search_path = ''
+as $$
+begin
+  if auth.uid() is not null and coalesce(public.mi_rol(), '') <> 'programador' then
+    if tg_table_name = 'checklists' and
+       (new.area, new.equipo, new.fecha_turno, new.turno, new.observaciones, new.n_trabajadores, new.min_traslado, new.min_espera_bloqueo)
+       is distinct from (old.area, old.equipo, old.fecha_turno, old.turno, old.observaciones, old.n_trabajadores, old.min_traslado, old.min_espera_bloqueo) then
+      raise exception 'Solo el programador puede editar los datos del checklist' using errcode = '42501';
+    end if;
+    if tg_table_name = 'actividades' and
+       (new.equipo, new.equipo_actividad, new.detalle_realizado, new.hora_inicio, new.hora_termino)
+       is distinct from (old.equipo, old.equipo_actividad, old.detalle_realizado, old.hora_inicio, old.hora_termino) then
+      raise exception 'Solo el programador puede editar las actividades' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists checklists_solo_programador on public.checklists;
+create trigger checklists_solo_programador before update on public.checklists
+  for each row execute function public.solo_programador_edita();
+drop trigger if exists actividades_solo_programador on public.actividades;
+create trigger actividades_solo_programador before update on public.actividades
+  for each row execute function public.solo_programador_edita();
+
+-- Si cambia el horario de una actividad, la cabecera recalcula su duración y sus horas hombre.
+drop trigger if exists actividades_totales on public.actividades;
+create trigger actividades_totales after insert or update of hora_inicio, hora_termino on public.actividades
+  for each row execute function public.actividades_totales();
+
+-- Editar un reporte enviado o recibido: cabecera y actividades en una sola operación, con su motivo.
+-- p = {"area", "fecha_turno", "turno", "observaciones", "n_trabajadores", "min_traslado", "min_espera_bloqueo",
+--      "actividades": [{"id_actividad", "equipo", "equipo_actividad", "detalle_realizado", "hora_inicio", "hora_termino"}]}
+create or replace function public.editar_reporte(p_id bigint, p jsonb, p_motivo text) returns void
+language plpgsql security invoker set search_path = ''
+as $$
+declare a jsonb; v_equipo text;
+begin
+  if coalesce(public.mi_rol(), '') <> 'programador' then
+    raise exception 'Solo el programador edita reportes' using errcode = '42501';
+  end if;
+  if char_length(btrim(coalesce(p_motivo, ''))) not between 5 and 300 then
+    raise exception 'El motivo del cambio debe tener entre 5 y 300 caracteres' using errcode = '23514';
+  end if;
+  perform set_config('reportemtto.motivo', btrim(p_motivo), true);
+
+  for a in select * from jsonb_array_elements(coalesce(p -> 'actividades', '[]'::jsonb)) loop
+    update public.actividades
+       set equipo = a ->> 'equipo', equipo_actividad = a ->> 'equipo_actividad', detalle_realizado = a ->> 'detalle_realizado',
+           hora_inicio = (a ->> 'hora_inicio')::time, hora_termino = (a ->> 'hora_termino')::time
+     where id_actividad = (a ->> 'id_actividad')::bigint and id_checklist = p_id;
+    if not found then raise exception 'Una actividad no pertenece a este reporte' using errcode = '23514'; end if;
+  end loop;
+
+  -- El recuadro EQUIPO de la cabecera junta los equipos de las actividades, en su orden y sin repetir.
+  select left(string_agg(x.equipo, ', ' order by x.primero), 200) into v_equipo
+    from (select ac.equipo, min(ac.n) as primero from public.actividades ac where ac.id_checklist = p_id group by ac.equipo) x;
+
+  update public.checklists
+     set area = p ->> 'area', equipo = coalesce(v_equipo, equipo), fecha_turno = (p ->> 'fecha_turno')::date, turno = p ->> 'turno',
+         observaciones = nullif(p ->> 'observaciones', ''), n_trabajadores = (p ->> 'n_trabajadores')::int,
+         min_traslado = coalesce((p ->> 'min_traslado')::int, 0), min_espera_bloqueo = coalesce((p ->> 'min_espera_bloqueo')::int, 0)
+   where id_checklist = p_id and estado in ('enviado', 'recibido');
+  if not found then raise exception 'El reporte cambió de estado' using errcode = 'PT409'; end if;
+end $$;
+revoke all on function public.editar_reporte(bigint, jsonb, text) from public, anon;
+grant execute on function public.editar_reporte(bigint, jsonb, text) to authenticated;
+
+-- Permisos de columna para editar (las políticas RLS y el trigger de arriba deciden quién).
+grant update (area, equipo, fecha_turno, turno, observaciones, n_trabajadores, min_traslado, min_espera_bloqueo)
+  on public.checklists to authenticated;
+grant update (equipo, equipo_actividad, detalle_realizado, hora_inicio, hora_termino) on public.actividades to authenticated;
+
+-- Historial: se ve si se ve el checklist (el supervisor, los de sus reportes; programador y planificador, todos).
+alter table public.cambios enable row level security;
+revoke all on table public.cambios from anon, authenticated;
+grant select on public.cambios to authenticated;
+grant all on table public.cambios to service_role;
+drop policy if exists cambios_ver on public.cambios;
+create policy cambios_ver on public.cambios for select to authenticated
+  using (exists (select 1 from public.checklists c where c.id_checklist = cambios.id_checklist));

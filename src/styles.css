@@ -100,7 +100,7 @@ p { margin: 0; }
 .campo label, .campo .etiqueta { font-weight: 700; }
 .campo .opc { font-weight: 400; }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="time"], input[type="date"], input[type="number"], select, textarea {
+input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="tel"], input[type="time"], input[type="date"], input[type="number"], select, textarea {
   min-height: 48px;
   font-size: 16px;
   padding: var(--u) calc(var(--u) * 1.5);
@@ -392,3 +392,15 @@ body.con-doc { overflow: hidden; }
 .campo .ayuda + input, .campo .ayuda + select, .campo .ayuda + div > input { margin-top: .25rem; }
 .ayuda.centro { text-align: center; }
 .aviso-avance { font-size: .9em; margin: 0; }
+
+/* ---------- Mejoras del programador: filtros, resumen de HH, edición e historial ---------- */
+#caja-editar fieldset { margin: 0; }
+#caja-editar legend { font-weight: 700; padding: 0 var(--u); }
+#caja-editar textarea, #historial ul { min-height: 0; }
+#historial ol > li { border-top: 1px solid var(--borde); padding-top: var(--u); display: flex; flex-direction: column; gap: calc(var(--u) / 2); }
+#historial ul { margin: 0; padding-left: calc(var(--u) * 2.5); }
+.tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabla-resumen th, .tabla-resumen td { white-space: nowrap; }
+.tabla-resumen td { text-align: right; }
+.tabla-resumen .fila-total th, .tabla-resumen .fila-total td { font-weight: 700; background: var(--apoyo); }
+.tabla-resumen .btn-link { padding: 0; min-height: 0; text-align: left; }

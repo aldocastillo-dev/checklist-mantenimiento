@@ -13,7 +13,7 @@ Ordenado por condiciones, no por fechas.
 |---|---|---|
 | Seguir usándolo en el Turno A y completar las 16 cuentas (hoy hay 14) | Designar a un responsable de cuentas, catálogo y respaldos, con horas reconocidas | Supabase Pro y Vercel Pro: unos US$ 45 al mes |
 | Exportar los datos a mano cada semana | Pasar las cuentas de servicio a un correo de la empresa | Servidor de correo propio para recuperar contraseñas (hay opciones gratuitas con límite diario) |
-| Agregar «Cambiar contraseña» a la app | Una inducción de 5 minutos para cada cuadrilla nueva (S1 del tablero MoSCoW) | Extender al contraturno: más cuentas y su propia inducción |
+| Que cada persona cambie su contraseña inicial en la app (la pantalla ya existe) | Una inducción de 5 minutos para cada cuadrilla nueva (S1 del tablero MoSCoW) | Extender al contraturno: más cuentas y su propia inducción |
 | Fijar con el Turno A el día en que deja de usarse la hoja en papel | Hacer la prueba del computador ajeno ([guía técnica](guia-tecnica.md#prueba-del-computador-ajeno)) | Fotos de la ART (W1), solo si el mandante lo pide: necesita almacenamiento de archivos |
 
 ## Mapa de actores
@@ -47,7 +47,7 @@ Matriz RACI de las tres tareas que sí o sí hay que sostener. **R** ejecuta, **
 | Validado con usuarios del perfil | Cumplida (5 sesiones, 5 de 5 terminaron el reporte) |
 | El mandante acepta la hoja de la app | Cumplida (ingeniero jefe de mantenimiento, 4-12-2026) |
 | Cuentas para las 16 personas del Turno A | En curso (14 de 16) |
-| Cada persona cambia su contraseña inicial | Pendiente (falta la pantalla en la app) |
+| Cada persona cambia su contraseña inicial | Pendiente: la pantalla **Contraseña** ya está en la app; falta que cada uno la use |
 | Planes pagados de servidor | Pendiente (decide la jefatura de Sigma) |
 | Responsable designado y cuentas a nombre de la empresa | Pendiente |
 | Respaldo semanal de los datos | Pendiente (exportación manual) |

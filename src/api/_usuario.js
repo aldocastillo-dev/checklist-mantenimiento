@@ -10,7 +10,7 @@ function tokenDe(req) {
   return m ? m[1] : null;
 }
 
-// Devuelve { id, rol, nombre, empresa, cargo, token } o lanza ErrorHttp 401/403.
+// Devuelve { id, rol, nombre, empresa, cargo, email, token } o lanza ErrorHttp 401/403.
 async function usuarioDe(req) {
   const token = tokenDe(req);
   if (!token) throw new ErrorHttp(401, 'sin_sesion', 'Inicia sesión para continuar.');
@@ -26,7 +26,7 @@ async function usuarioDe(req) {
   const p = Array.isArray(perfiles) && perfiles[0];
   if (!p || !CARGO[p.rol]) throw new ErrorHttp(403, 'sin_rol', 'Tu cuenta no tiene un rol asignado. Pide al administrador que te lo asigne.');
 
-  return { id: p.id, rol: p.rol, nombre: p.nombre, empresa: p.empresa, cargo: CARGO[p.rol], token };
+  return { id: p.id, rol: p.rol, nombre: p.nombre, empresa: p.empresa, cargo: CARGO[p.rol], email: r.datos.email || '', token };
 }
 
 module.exports = { usuarioDe, tokenDe, CARGO };

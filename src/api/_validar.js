@@ -134,14 +134,16 @@ function validar(body) {
   };
 }
 
-// Cambios sobre un reporte ya guardado (PATCH): recibir, editar los N° de OT o anular.
+// Cambios sobre un reporte ya guardado (PATCH): recibir, editar los N° de OT, anular o editar sus datos.
 // ots: { "<id_actividad>": "111254880" | "" }  ("" deja la OT vacía)
+// editar: { motivo, datos: { area, fecha_turno, turno, observaciones, n_trabajadores, min_traslado, min_espera_bloqueo,
+//           actividades: [{ id_actividad, equipo, equipo_actividad, detalle_realizado, hora_inicio, hora_termino }] } }
 function validarAccion(body) {
   const b = (body && typeof body === 'object' && !Array.isArray(body)) ? body : {};
   const errores = {};
   const accion = texto(b.accion);
-  if (!['recibir', 'editar_ot', 'anular'].includes(accion)) {
-    errores.accion = 'La acción debe ser «recibir», «editar_ot» o «anular».';
+  if (!['recibir', 'editar_ot', 'anular', 'editar'].includes(accion)) {
+    errores.accion = 'La acción debe ser «recibir», «editar_ot», «anular» o «editar».';
     return { errores, datos: null };
   }
   const datos = { accion };
@@ -166,6 +168,27 @@ function validarAccion(body) {
     if (motivo.length < 5) errores.motivo = 'Escribe el motivo de la anulación (al menos 5 caracteres), por ejemplo «Lo envié dos veces».';
     else if (motivo.length > 300) errores.motivo = 'El motivo puede tener hasta 300 caracteres.';
     datos.motivo = motivo;
+  }
+  if (accion === 'editar') {
+    const motivo = texto(b.motivo);
+    if (motivo.length < 5) errores.motivo = 'Escribe por qué se cambia (al menos 5 caracteres), por ejemplo «El capataz informó otra hora de término».';
+    else if (motivo.length > 300) errores.motivo = 'El motivo puede tener hasta 300 caracteres.';
+    datos.motivo = motivo;
+    const d = (b.datos && typeof b.datos === 'object' && !Array.isArray(b.datos)) ? b.datos : {};
+    const crudas = Array.isArray(d.actividades) ? d.actividades : [];
+    // Mismas reglas que al crear: se reutiliza la validación del reporte completo.
+    const r = validar(Object.assign({}, d, { actividades: crudas.map((a) => Object.assign({}, a, { n_ot: undefined })), firma: undefined, id_envio: undefined }));
+    Object.assign(errores, r.errores);
+    const ids = crudas.map((a) => (a && /^\d{1,15}$/.test(String(a.id_actividad)) ? String(a.id_actividad) : null));
+    if (ids.some((x) => !x) || new Set(ids).size !== ids.length) errores.actividades = 'Las actividades no llegaron bien.';
+    if (r.datos && !errores.actividades) {
+      datos.cambios = {
+        area: r.datos.area, fecha_turno: r.datos.fecha_turno, turno: r.datos.turno, observaciones: r.datos.observaciones || '',
+        n_trabajadores: r.datos.n_trabajadores, min_traslado: r.datos.min_traslado, min_espera_bloqueo: r.datos.min_espera_bloqueo,
+        actividades: r.datos.actividades.map((a, i) => ({ id_actividad: ids[i], equipo: a.equipo, equipo_actividad: a.equipo_actividad,
+          detalle_realizado: a.detalle_realizado, hora_inicio: a.hora_inicio, hora_termino: a.hora_termino }))
+      };
+    }
   }
   if (Object.keys(errores).length) return { errores, datos: null };
   return { errores, datos };

@@ -27,7 +27,7 @@ flowchart LR
 |---|---|---|
 | Pantallas | Formulario del checklist, firma, bandeja, catálogo y documento oficial. Guardan los checklists sin señal en el navegador (`localStorage`) y los reenvían | `src/index.html`, `src/app.js`, `src/styles.css` |
 | Servidor | Inicia la sesión, vuelve a validar todo, calcula horas y habla con la base con el token de cada persona | `src/api/*.js` (Node.js, sin librerías) |
-| Base de datos | Tablas, reglas por rol (RLS), triggers que impiden borrar y calculan totales, y las funciones `crear_reporte` y `recibir_reporte` | `supabase/schema.sql` |
+| Base de datos | Tablas, reglas por rol (RLS), triggers que impiden borrar, calculan totales y anotan cada cambio en `cambios`, y las funciones `crear_reporte`, `recibir_reporte` y `editar_reporte` | `supabase/schema.sql` |
 | Publicación | Sirve la carpeta `src/` y convierte `src/api/` en funciones | Vercel, con **Root Directory** `src` |
 | Código y documentación | La rama `main` es lo publicado y lo entregado | GitHub: `aldocastillo-dev/checklist-mantenimiento` |
 
@@ -65,7 +65,9 @@ Una cuenta sin perfil no puede entrar: la app le pide un rol.
 
 ### Cambiar una contraseña
 
-La app todavía no tiene pantalla para que cada uno cambie la suya ([Deuda técnica](#deuda-técnica)). Mientras tanto, el programador la cambia en **SQL Editor**:
+Cada persona cambia la suya en la app, en **Contraseña** ([guía de uso](guia-uso.md#10-cambiar-tu-contraseña)). La app confirma la contraseña actual con Supabase y cambia la clave con esa sesión recién iniciada, así Supabase no pide volver a autenticarse.
+
+Si alguien la olvidó, el programador le pone una provisoria en **SQL Editor** y le pide que la cambie al entrar:
 
 ```sql
 update auth.users
@@ -91,6 +93,10 @@ El plan gratuito de Supabase no incluye respaldos automáticos que se puedan res
 
 Para un uso formal hacen falta los planes pagados: el plan gratuito de Vercel es solo para uso personal, y Supabase pausa los proyectos gratuitos tras una semana sin uso. El costo es de unos US$ 45 al mes (Supabase Pro, US$ 25, y Vercel Pro, US$ 20 por integrante), según los precios revisados el 17-12-2026 en [supabase.com/pricing](https://supabase.com/pricing) y [vercel.com/pricing](https://vercel.com/pricing). Antes de pagar, conviene pasar las cuentas de servicio a un correo de la empresa ([continuidad](continuidad.md#paquete-de-traspaso)).
 
+### Actualizar la base después de una versión nueva
+
+Cuando una versión trae cambios en `supabase/schema.sql` (la bitácora lo dice en su encargo), se vuelve a ejecutar **todo** el archivo en **SQL Editor → New query → Run**. Está escrito para correr más de una vez: crea lo que falta y no borra datos. La versión de enero de 2027 agrega la tabla `cambios` (historial), la función `editar_reporte` y los triggers que anotan los cambios; hasta que se ejecute, el detalle se ve sin historial y «Guardar cambios» avisa que falta actualizar la base.
+
 ## Decisiones y su motivo
 
 Las decisiones de arquitectura están completas en [arquitectura.md](arquitectura.md#decisiones-de-arquitectura-adr). En resumen:
@@ -112,11 +118,10 @@ Las decisiones de arquitectura están completas en [arquitectura.md](arquitectur
 
 | Pendiente | Qué pasa hoy | Qué haría falta |
 |---|---|---|
-| No hay cambio de contraseña en la app | Las cuentas nuevas comparten la misma clave inicial y la cambia el programador por SQL | Una pantalla «Cambiar contraseña» que use la función de Supabase para cambiar la propia clave |
 | No hay recuperación por correo | Los correos son `@example.com` y el correo de Supabase de fábrica no envía a terceros | Correos reales, un servidor de correo propio (SMTP) en Supabase y una pantalla para la clave nueva |
 | Las cuentas de servicio están a nombre personal | GitHub, Vercel y Supabase dependen del correo de una persona | Pasarlas a un correo de la empresa |
 | Plan gratuito de Supabase casi lleno | Las firmas se guardan como imagen dentro de la base y ocupan espacio | Plan pagado, o guardar las firmas comprimidas |
-| Corregir un checklist ya recibido | Solo se puede por SQL (así se corrigió el folio 36) | Una opción de edición para el programador, con registro de quién cambió qué |
+| La exportación a Excel no llena la hoja del programa | Descarga un CSV con las columnas de las hojas diarias; se pega o se cruza por N° Orden a mano | Leer el programa semanal (.xlsb) y llenar lo real directo, o traer lo programado desde SAP |
 | Cola sin señal básica | Si se borran los datos del navegador antes de recuperar señal, el pendiente se pierde | Una cola completa con IndexedDB y reintentos programados |
 | La app no abre sin conexión desde cero | Hay que haberla abierto con señal una vez | Instalarla como app (service worker) |
 | El borrador vive solo en la pestaña | Si se recarga antes de enviar, se pierde lo escrito | Guardar el borrador en el navegador |

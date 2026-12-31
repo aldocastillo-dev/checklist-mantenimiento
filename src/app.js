@@ -46,6 +46,8 @@
     lista: { estado: 'cargando', datos: [], status: 0, mensaje: '' },
     mios: { estado: 'nada', datos: [] },           // mis checklists, para las horas del turno y los cruces
     filtroEstado: 'todos', filtroTurno: 'todos', filtroArea: 'todos',
+    filtroPersona: 'todos', filtroTexto: '', rango: { desde: '', hasta: '' },   // bandeja: persona, búsqueda y fechas
+    turnoDiaExcel: 'A',                                                          // exportar: qué letra es el turno día
     detalle: { estado: 'cargando', dato: null, status: 0, mensaje: '' },
     catalogo: leerCatalogo(),
     cat: { estado: 'nada', mensaje: '', verQuitados: false },
@@ -100,6 +102,8 @@
     guardarSesion(null);
     S.pendientes = [];
     S.mios = { estado: 'nada', datos: [] };
+    S.lista = { estado: 'cargando', datos: [], status: 0, mensaje: '' };
+    quitarFiltros(); S.rango = { desde: '', hasta: '' };   // la próxima cuenta parte sin los filtros de la anterior
     S.avisoLogin = mensaje || '';
     go('login');
   }
@@ -319,7 +323,7 @@
       traslado: f.min_traslado, espera: f.min_espera_bloqueo, trab: f.n_trabajadores, hh: Number(f.horas_hombre),
       dur: f.duracion_min, estado: f.estado, cargo: f.cargo, autor: f.autor, empresa: f.empresa, creadoPor: f.creado_por,
       creadoEn: f.creado_en, recibidoEn: f.recibido_en, anuladoEn: f.anulado_en, motivo: f.motivo_anulacion || '',
-      firma: f.firma || ''
+      firma: f.firma || '', cambios: f.cambios || []
     };
   }
   // Checklist guardado en el teléfono → mismos datos que aVista (para la confirmación y el documento)
@@ -414,12 +418,13 @@
   /* ---------- navegación ---------- */
   var TITULOS = {
     login: 'Iniciar sesión', p1: 'Nuevo checklist', p2: 'Observaciones y horas', p3: 'Firma',
-    p4: 'Confirmación', lista: 'Checklists', ver: 'Detalle del checklist', catalogo: 'Catálogo de equipos'
+    p4: 'Confirmación', lista: 'Checklists', ver: 'Detalle del checklist', catalogo: 'Catálogo de equipos',
+    resumen: 'Resumen de horas hombre', clave: 'Cambiar contraseña'
   };
   // Pantallas de cada rol (solo para orientar: los permisos reales los revisa el servidor)
-  var DE_SUPERVISOR = ['p1', 'p2', 'p3', 'p4', 'lista', 'ver'];
-  var DE_PROGRAMADOR = ['lista', 'ver', 'catalogo'];
-  var DE_OTROS = ['lista', 'ver'];
+  var DE_SUPERVISOR = ['p1', 'p2', 'p3', 'p4', 'lista', 'ver', 'clave'];
+  var DE_PROGRAMADOR = ['lista', 'ver', 'catalogo', 'resumen', 'clave'];
+  var DE_OTROS = ['lista', 'ver', 'resumen', 'clave'];
 
   function partes() { return (location.hash || '').replace(/^#\/?/, '').split('/'); }
   function ruta() { var r = partes()[0]; return TITULOS[r] ? r : ''; }
@@ -443,7 +448,8 @@
       '<span class="sesion-quien"><strong>' + esc(u.nombre) + '</strong> · ' + esc(u.cargo) + '</span>' +
       '<nav class="sesion-nav" aria-label="Menú">' +
         (esSupervisor() ? enlace('p1', 'Nuevo checklist') + enlace('lista', 'Mis checklists')
-          : enlace('lista', 'Bandeja') + (esProgramador() ? enlace('catalogo', 'Catálogo') : '')) +
+          : enlace('lista', 'Bandeja') + enlace('resumen', 'Resumen HH') + (esProgramador() ? enlace('catalogo', 'Catálogo') : '')) +
+        enlace('clave', 'Contraseña') +
         '<button type="button" class="btn-link" id="salir">Salir</button>' +
       '</nav>';
     ctl('salir').onclick = function () {
@@ -464,12 +470,13 @@
       if (r === 'p4' && !S.last) { r = 'p1'; location.replace('#/p1'); }
     }
     pintarSesion();
-    ({ login: vistaLogin, p1: vistaP1, p2: vistaP2, p3: vistaP3, p4: vistaP4, lista: vistaLista, ver: vistaVer, catalogo: vistaCatalogo })[r]();
+    ({ login: vistaLogin, p1: vistaP1, p2: vistaP2, p3: vistaP3, p4: vistaP4, lista: vistaLista, ver: vistaVer, catalogo: vistaCatalogo,
+       resumen: vistaResumen, clave: vistaClave })[r]();
     document.title = TITULOS[r] + ' · ReporteMtto';
     app.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     reengancharIr();
-    if (r === 'lista') cargarLista();
+    if (r === 'lista' || (r === 'resumen' && S.lista.estado !== 'ok')) cargarLista();
     if (r === 'ver') cargarDetalle();
     if (r === 'catalogo') cargarCatalogoVista();
     if (r === 'p2') cargarMios().then(function () { if (ruta() === 'p2') refrescarHorasP2(); });
@@ -953,6 +960,9 @@
           '<div><button type="button" class="btn-sec" id="limpiar">Limpiar</button></div>' +
         '</div>' +
         '<p class="ayuda">Tu firma queda guardada en el checklist y aparece en el documento. Quien recibe firma después, en el documento impreso.</p>' +
+        '<div class="tarjeta"><strong>Revisa antes de enviar</strong>' +
+          '<p class="ayuda">Mira la hoja tal como va a salir. Si algo está mal, ciérrala y corrige con «Volver». Una vez enviado, solo el programador puede corregirlo.</p>' +
+          '<button type="button" class="btn-sec" id="previa">Ver cómo queda el documento</button></div>' +
         '<p class="err" id="err-servidor" role="alert"></p>' +
         '<div class="acciones"><button type="button" class="btn-primario" id="enviar">Guardar y enviar</button></div>' +
       '</div>';
@@ -1004,6 +1014,24 @@
       return c3.toDataURL('image/png');
     }
 
+    // El checklist tal como se enviará, armado desde el borrador.
+    function armarRegistro(id) {
+      var d = S.draft;
+      return {
+        id: id, area: areaFinal(d), acts: d.acts.map(actFinal),
+        obs: d.obs.trim(), fecha: d.fecha, turno: d.turno,
+        traslado: parseInt(d.min_traslado, 10), espera: parseInt(d.min_espera_bloqueo, 10),
+        trab: d.n_trabajadores, hh: hhBorrador(d), cargo: U().cargo, estado: 'pendiente',
+        idEnvio: d.idEnvio || nuevoIdEnvio(), firma: S.firmado ? firmaPng() : ''
+      };
+    }
+    // Vista previa: la misma hoja del documento oficial, sin folio y sin botón de imprimir. No envía nada.
+    $('#previa').addEventListener('click', function () {
+      var v = regAVista(armarRegistro(null));
+      v.previa = true;
+      abrirDocumento(v);
+    });
+
     $('#enviar').addEventListener('click', function () {
       if (S.enviando) return;
       if (!S.firmado) { mostrarFirmaErr('Falta tu firma. Dibújala con el dedo dentro del recuadro.'); return; }
@@ -1011,14 +1039,7 @@
       S.enviando = true;
       var b = $('#enviar'); b.disabled = true; b.textContent = 'Enviando…'; b.setAttribute('aria-busy', 'true');
       var d = S.draft;
-      var acts = d.acts.map(actFinal);
-      var reg = {
-        id: S.siguienteId++, area: areaFinal(d), acts: acts,
-        obs: d.obs.trim(), fecha: d.fecha, turno: d.turno,
-        traslado: parseInt(d.min_traslado, 10), espera: parseInt(d.min_espera_bloqueo, 10),
-        trab: d.n_trabajadores, hh: hhBorrador(d), cargo: U().cargo, estado: 'pendiente',
-        idEnvio: d.idEnvio || nuevoIdEnvio(), firma: firmaPng()
-      };
+      var reg = armarRegistro(S.siguienteId++);
       try { localStorage.setItem('reportemtto.trab.' + U().id, String(d.n_trabajadores)); } catch (e) { /* sin almacenamiento */ }
       // Al terminar, el borrador se vacía y la confirmación reemplaza a la firma en el historial: si se vuelve
       // atrás (por ejemplo, desde la pantalla de impresión), no se llega a la firma y no se puede enviar de nuevo.
@@ -1157,23 +1178,52 @@
   }
 
   /* ---------- Lista: «Mis checklists» (supervisor) o «Bandeja» (programador y planificador) ---------- */
+  function urlLista() {
+    var q = [];
+    if (S.rango.desde) q.push('desde=' + encodeURIComponent(S.rango.desde));
+    if (S.rango.hasta) q.push('hasta=' + encodeURIComponent(S.rango.hasta));
+    return '/api/checklists' + (q.length ? '?' + q.join('&') : '');
+  }
   function cargarLista() {
+    var donde = ruta() === 'resumen' ? 'resumen' : 'lista';
+    var pintar = donde === 'resumen' ? vistaResumen : vistaLista;
     S.lista = { estado: 'cargando', datos: [], status: 0, mensaje: '' };
-    vistaLista(); reengancharIr();
+    pintar(); reengancharIr();
     if (!S.senal) {
       S.lista = { estado: 'error', datos: [], status: 0, mensaje: 'No hay señal. Cuando vuelva, toca «Reintentar».' };
-      vistaLista(); reengancharIr(); return;
+      pintar(); reengancharIr(); return;
     }
-    pedir('GET', '/api/checklists').then(function (r) {
-      if (ruta() !== 'lista') return;
+    pedir('GET', urlLista()).then(function (r) {
+      if (ruta() !== donde) return;
       if (r.status === 401) { irALogin('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
       S.lista = r.ok
         ? { estado: 'ok', datos: (r.datos.checklists || []).map(aVista), status: r.status, mensaje: '' }
         : { estado: 'error', datos: [], status: r.status, mensaje: mensajeDe(r, 'No pudimos cargar la lista.') };
-      if (r.ok && esSupervisor()) S.mios = { estado: 'ok', datos: S.lista.datos };
-      vistaLista(); reengancharIr();
+      if (r.ok) S.lista.limite = r.datos.limite || 200;
+      if (r.ok && esSupervisor() && !S.rango.desde && !S.rango.hasta) S.mios = { estado: 'ok', datos: S.lista.datos };
+      pintar(); reengancharIr();
     });
   }
+
+  // Filtros de la bandeja que se aplican en el teléfono (las fechas se piden al servidor).
+  function normalizarBusqueda(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function filtrarLista(datos) {
+    var q = normalizarBusqueda(S.filtroTexto);
+    return datos.filter(function (c) {
+      if (S.filtroEstado !== 'todos' && c.estado !== S.filtroEstado) return false;
+      if (S.filtroTurno !== 'todos' && c.turno !== S.filtroTurno) return false;
+      if (S.filtroArea !== 'todos' && c.area !== S.filtroArea) return false;
+      if (S.filtroPersona !== 'todos' && (c.autor || '') !== S.filtroPersona) return false;
+      if (!q) return true;
+      if (String(c.id) === q.replace(/^#/, '')) return true;
+      var texto = [c.area, c.equipo, c.obs].concat(c.acts.map(function (a) { return [a.n_ot, a.equipo, a.sub, a.detalle].join(' '); })).join(' ');
+      return normalizarBusqueda(texto).indexOf(q) >= 0;
+    });
+  }
+  function hayFiltros() {
+    return S.filtroEstado !== 'todos' || S.filtroTurno !== 'todos' || S.filtroArea !== 'todos' || S.filtroPersona !== 'todos' || !!S.filtroTexto;
+  }
+  function quitarFiltros() { S.filtroEstado = 'todos'; S.filtroTurno = 'todos'; S.filtroArea = 'todos'; S.filtroPersona = 'todos'; S.filtroTexto = ''; }
 
   function vistaLista() {
     var sup = esSupervisor(), L = S.lista, cuerpo;
@@ -1185,12 +1235,12 @@
         '<p>' + esc(L.mensaje) + '</p>' +
         '<button type="button" class="btn-primario" id="reintentar">Reintentar</button></div>';
     } else {
-      var lista = L.datos.filter(function (c) {
-        return (S.filtroEstado === 'todos' || c.estado === S.filtroEstado) &&
-               (S.filtroTurno === 'todos' || c.turno === S.filtroTurno) &&
-               (S.filtroArea === 'todos' || c.area === S.filtroArea);
-      });
-      if (!L.datos.length) {
+      var lista = filtrarLista(L.datos);
+      var vigentes = lista.filter(function (c) { return c.estado !== 'anulado'; });
+      var hhTotal = vigentes.reduce(function (t, c) { return t + (c.hh || 0); }, 0);
+      if (!L.datos.length && (S.rango.desde || S.rango.hasta)) {
+        cuerpo = '<div class="vacio"><h2>Sin checklists en esas fechas</h2><p>Prueba con otro rango o quita las fechas.</p></div>';
+      } else if (!L.datos.length) {
         cuerpo = sup
           ? '<div class="vacio"><h2>Aún no has enviado checklists</h2><p>Cuando envíes uno, aparecerá aquí con su estado.</p>' +
               '<button type="button" class="btn-primario" data-go="p1">Crear un checklist</button></div>'
@@ -1199,12 +1249,19 @@
         cuerpo = '<div class="vacio"><h2>Sin resultados</h2><p>No hay checklists con estos filtros.</p>' +
           '<button type="button" class="btn-sec" id="reset-filtros">Quitar filtros</button></div>';
       } else {
-        cuerpo = '<p class="ayuda">' + lista.length + (lista.length === 1 ? ' checklist' : ' checklists') + '</p>' +
+        cuerpo = '<p class="ayuda" id="conteo">' + lista.length + (lista.length === 1 ? ' checklist' : ' checklists') +
+            ' · ' + fmt(hhTotal) + ' horas hombre' + (vigentes.length < lista.length ? ' (sin contar anulados)' : '') +
+            (L.datos.length >= (L.limite || 200) ? '. Se muestran los ' + (L.limite || 200) + ' más recientes: usa las fechas para ver otros.' : '') + '</p>' +
           '<ul class="lista">' + lista.map(tarjetaChecklist).join('') + '</ul>';
       }
     }
-    var areas = [];
-    L.datos.forEach(function (c) { if (areas.indexOf(c.area) < 0) areas.push(c.area); });
+    var areas = [], personas = [];
+    L.datos.forEach(function (c) {
+      if (areas.indexOf(c.area) < 0) areas.push(c.area);
+      if (c.autor && personas.indexOf(c.autor) < 0) personas.push(c.autor);
+    });
+    areas.sort(); personas.sort(function (a, b) { return a.localeCompare(b, 'es'); });
+    if (S.filtroPersona !== 'todos' && personas.indexOf(S.filtroPersona) < 0) personas.push(S.filtroPersona);
     function sel(id, etiqueta, valores, actual, nombres) {
       return '<div class="campo"><label for="' + id + '">' + etiqueta + '</label><select id="' + id + '">' +
         valores.map(function (v) { return '<option value="' + esc(v) + '"' + (actual === v ? ' selected' : '') + '>' + esc((nombres && nombres[v]) || v) + '</option>'; }).join('') +
@@ -1218,19 +1275,41 @@
         (sup && L.estado === 'ok' ? tarjetaHoras(fT, tT, minutosTurno(fT, tT), 'Turno actual') : '') +
         (sup ? '<p class="ayuda">Solo ves los checklists que enviaste tú.</p>' : '') +
         (S.pendientes.length ? '<div id="aviso-pend" role="status"></div>' : '') +
+        (!sup ? '<div class="acciones"><a class="btn-sec" href="#/resumen">Ver resumen de horas hombre por persona</a></div>' : '') +
+        '<div class="campo"><label for="f-buscar">Buscar</label>' +
+          '<input type="search" id="f-buscar" value="' + esc(S.filtroTexto) + '" placeholder="Folio, N° de OT o equipo" autocomplete="off" aria-describedby="ayuda-buscar">' +
+          '<p class="ayuda" id="ayuda-buscar">Escribe el folio (ej: 152), un N° de OT o parte del nombre de un equipo.</p></div>' +
         '<div class="filtros">' +
           sel('f-estado', 'Estado', ['todos', 'enviado', 'recibido', 'anulado'], S.filtroEstado, { todos: 'Todos', enviado: 'Enviado', recibido: 'Recibido', anulado: 'Anulado' }) +
           sel('f-turno', 'Turno', ['todos', 'día', 'noche'], S.filtroTurno, { todos: 'Todos' }) +
           sel('f-area', 'Área', ['todos'].concat(areas), S.filtroArea, { todos: 'Todas' }) +
+          (!sup ? sel('f-persona', 'Enviado por', ['todos'].concat(personas), S.filtroPersona, { todos: 'Todas las personas' }) : '') +
         '</div>' +
+        cajaFechas() +
+        (hayFiltros() && L.estado === 'ok' && L.datos.length ? '<button type="button" class="btn-link" id="quitar-filtros">Quitar filtros</button>' : '') +
+        (!sup && L.estado === 'ok' && L.datos.length ? cajaExportar() : '') +
         cuerpo +
       '</div>';
-    function redibujar() { vistaLista(); reengancharIr(); }
-    $('#f-estado').addEventListener('change', function (e) { S.filtroEstado = e.target.value; redibujar(); });
-    $('#f-turno').addEventListener('change', function (e) { S.filtroTurno = e.target.value; redibujar(); });
-    $('#f-area').addEventListener('change', function (e) { S.filtroArea = e.target.value; redibujar(); });
-    var rf = $('#reset-filtros');
-    if (rf) rf.addEventListener('click', function () { S.filtroEstado = 'todos'; S.filtroTurno = 'todos'; S.filtroArea = 'todos'; redibujar(); });
+    function redibujar(foco) {
+      vistaLista(); reengancharIr();
+      var f = foco && document.getElementById(foco);
+      if (f) { f.focus(); if (f.type === 'search') try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* nada */ } }
+    }
+    $('#f-estado').addEventListener('change', function (e) { S.filtroEstado = e.target.value; redibujar('f-estado'); });
+    $('#f-turno').addEventListener('change', function (e) { S.filtroTurno = e.target.value; redibujar('f-turno'); });
+    $('#f-area').addEventListener('change', function (e) { S.filtroArea = e.target.value; redibujar('f-area'); });
+    var fp = $('#f-persona');
+    if (fp) fp.addEventListener('change', function (e) { S.filtroPersona = e.target.value; redibujar('f-persona'); });
+    var espera = null;
+    $('#f-buscar').addEventListener('input', function (e) {
+      S.filtroTexto = e.target.value;
+      clearTimeout(espera); espera = setTimeout(function () { redibujar('f-buscar'); }, 300);
+    });
+    engancharFechas(cargarLista);
+    var rf = $('#reset-filtros'), qf = $('#quitar-filtros');
+    if (rf) rf.addEventListener('click', function () { quitarFiltros(); redibujar(); });
+    if (qf) qf.addEventListener('click', function () { quitarFiltros(); redibujar(); });
+    engancharExportar();
     var rt = $('#reintentar');
     if (rt) rt.addEventListener('click', function () { cargarLista(); });
     pintarAvisoPendientes();
@@ -1250,6 +1329,205 @@
       '<p>' + resumenOt(c) + ' · Horas hombre: ' + fmt(c.hh) + '</p>' +
       '<div class="card-botones"><a class="btn-sec" href="#/ver/' + esc(c.id) + '">Ver detalle</a></div>' +
       '</li>';
+  }
+
+  /* ---------- Rango de fechas (bandeja y resumen): se le pide al servidor ---------- */
+  function cajaFechas() {
+    var activo = S.rango.desde || S.rango.hasta;
+    return '<details class="tarjeta" id="caja-fechas"' + (activo ? ' open' : '') + '><summary>Fechas del turno' +
+        (activo ? ': ' + (S.rango.desde ? fmtFecha(S.rango.desde) : '…') + ' a ' + (S.rango.hasta ? fmtFecha(S.rango.hasta) : '…') : ': los más recientes') + '</summary>' +
+      '<div class="fila-2">' +
+        '<div class="campo"><label for="f-desde">Desde</label><input type="date" id="f-desde" value="' + esc(S.rango.desde) + '"></div>' +
+        '<div class="campo"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta" value="' + esc(S.rango.hasta) + '"></div>' +
+      '</div>' + campoErr('fechas') +
+      '<div class="card-botones"><button type="button" class="btn-sec" id="f-semana">Últimos 7 días</button>' +
+        '<button type="button" class="btn-primario" id="f-aplicar">Aplicar fechas</button></div>' +
+      (activo ? '<button type="button" class="btn-link" id="f-sin-fechas">Quitar fechas</button>' : '') +
+      '</details>';
+  }
+  function engancharFechas(recargar) {
+    var ap = $('#f-aplicar');
+    if (!ap) return;
+    function isoDe(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    ap.addEventListener('click', function () {
+      var d = $('#f-desde').value, h = $('#f-hasta').value;
+      if (d && h && d > h) { mostrarErr('err-fechas', 'La fecha «desde» es posterior a «hasta».', $('#f-desde')); $('#f-desde').focus(); return; }
+      S.rango = { desde: d, hasta: h }; recargar();
+    });
+    $('#f-semana').addEventListener('click', function () {
+      var hoy = new Date(fechaTurnoAhora() + 'T12:00:00'), ini = new Date(hoy); ini.setDate(ini.getDate() - 6);
+      S.rango = { desde: isoDe(ini), hasta: isoDe(hoy) }; recargar();
+    });
+    var q = $('#f-sin-fechas');
+    if (q) q.addEventListener('click', function () { S.rango = { desde: '', hasta: '' }; recargar(); });
+  }
+
+  /* ---------- Exportar a Excel: formato de las hojas diarias del programa (Lunes…Domingo) ----------
+     Un archivo CSV (se abre con doble clic en Excel) con una fila por actividad de los checklists que se ven en la
+     bandeja (con sus filtros), sin los anulados. Las columnas de lo programado quedan vacías: eso viene de SAP. */
+  var COLS_EXCEL = ['N°Aviso', 'N° Orden', 'Fecha', 'Turno', 'Actividad', 'Equipo', 'Tipo', 'Encargado de actividad',
+    'N° personas prog.', 'Duración Hrs', 'HH Prog.', 'N° Personas Real', 'Duración Real', 'HH Real', 'Estatus', 'Observaciones', 'Folio', 'Área'];
+  function cajaExportar() {
+    var n = filtrarLista(S.lista.datos).filter(function (c) { return c.estado !== 'anulado'; }).length;
+    return '<details class="tarjeta" id="caja-exportar"><summary>Exportar a Excel (cumplimiento diario)</summary>' +
+      '<p class="ayuda">Descarga las actividades de los ' + n + ' checklists que estás viendo (sin anulados), con las mismas columnas de las hojas diarias del programa. ' +
+        'Trae el N° de Orden, así puedes cruzarlo con BUSCARV. Lo programado (aviso, tipo, HH prog.) queda vacío.</p>' +
+      '<div class="campo"><label for="f-letra">En estas fechas, el turno de día es el</label><select id="f-letra">' +
+        ['A', 'B'].map(function (l) { return '<option value="' + l + '"' + (S.turnoDiaExcel === l ? ' selected' : '') + '>Turno ' + l + ' (el de noche es el ' + (l === 'A' ? 'B' : 'A') + ')</option>'; }).join('') +
+        '<option value="app"' + (S.turnoDiaExcel === 'app' ? ' selected' : '') + '>Dejar «día» o «noche»</option>' +
+      '</select></div>' +
+      '<button type="button" class="btn-primario" id="exportar"' + (n ? '' : ' disabled') + '>Descargar archivo para Excel</button></details>';
+  }
+  function engancharExportar() {
+    var b = $('#exportar');
+    if (!b) return;
+    $('#f-letra').addEventListener('change', function (e) { S.turnoDiaExcel = e.target.value; });
+    b.addEventListener('click', function () {
+      var filas = filasExcel(filtrarLista(S.lista.datos), S.turnoDiaExcel);
+      var nombre = 'cumplimiento_' + (S.rango.desde || filas.desde || 'inicio') + '_a_' + (S.rango.hasta || filas.hasta || 'hoy') + '.csv';
+      descargarCsv(nombre, [COLS_EXCEL].concat(filas.filas));
+      toast('Archivo descargado: ' + filas.filas.length + ' actividades.');
+    });
+  }
+  function numExcel(n) { return n === '' || n === null || n === undefined ? '' : String(Math.round(n * 100) / 100).replace('.', ','); }
+  function filasExcel(lista, letraDia) {
+    var out = [], desde = '', hasta = '';
+    lista.filter(function (c) { return c.estado !== 'anulado'; })
+      .sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.turno === b.turno ? a.id - b.id : (a.turno === 'día' ? -1 : 1)); })
+      .forEach(function (c) {
+        if (!desde || c.fecha < desde) desde = c.fecha;
+        if (!hasta || c.fecha > hasta) hasta = c.fecha;
+        var turno = letraDia === 'app' ? c.turno : (c.turno === 'día' ? letraDia : (letraDia === 'A' ? 'B' : 'A'));
+        c.acts.forEach(function (a) {
+          var horas = (a.dur || 0) / 60;
+          out.push(['', a.n_ot || '', fmtFecha(c.fecha), turno, a.sub, a.equipo, '', c.autor || '', '', '', '',
+            c.trab, numExcel(horas), numExcel(horas * c.trab), 1, a.detalle, c.id, c.area]);
+        });
+      });
+    return { filas: out, desde: desde, hasta: hasta };
+  }
+  function celdaCsv(v) {
+    var t = String(v === null || v === undefined ? '' : v).replace(/\r?\n/g, ' ');
+    if (/^[=+\-@]/.test(t)) t = "'" + t;               // que Excel no lo tome como fórmula
+    return /[";]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function descargarCsv(nombre, filas) {
+    var texto = '\ufeff' + filas.map(function (f) { return f.map(celdaCsv).join(';'); }).join('\r\n') + '\r\n';
+    var url = URL.createObjectURL(new Blob([texto], { type: 'text/csv;charset=utf-8' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+
+  /* ---------- Resumen de horas hombre por persona (#/resumen) ----------
+     Usa los mismos checklists y filtros de la bandeja (sin los anulados). Las HH de un checklist son las de toda la
+     cuadrilla: (actividades + traslado + espera) × trabajadores, y se cuentan para quien lo envió. */
+  function vistaResumen() {
+    var L = S.lista, cuerpo;
+    if (L.estado === 'cargando') cuerpo = '<p class="cargando" role="status" aria-busy="true">Cargando checklists…</p>';
+    else if (L.estado === 'error') {
+      cuerpo = '<div class="banner-error" role="alert"><strong>⚠ No se pudo cargar</strong><p>' + esc(L.mensaje) + '</p>' +
+        '<button type="button" class="btn-primario" id="reintentar">Reintentar</button></div>';
+    } else {
+      var lista = filtrarLista(L.datos).filter(function (c) { return c.estado !== 'anulado'; });
+      var fechas = [], porPersona = {};
+      lista.forEach(function (c) {
+        if (fechas.indexOf(c.fecha) < 0) fechas.push(c.fecha);
+        var k = c.autor || 'Sin autor';
+        var p = porPersona[k] || (porPersona[k] = { nombre: k, n: 0, hh: 0, dias: {} });
+        p.n++; p.hh += c.hh || 0; p.dias[c.fecha] = (p.dias[c.fecha] || 0) + (c.hh || 0);
+      });
+      fechas.sort();
+      var personas = Object.keys(porPersona).map(function (k) { return porPersona[k]; })
+        .sort(function (a, b) { return b.hh - a.hh || a.nombre.localeCompare(b.nombre, 'es'); });
+      var conDias = fechas.length > 0 && fechas.length <= 14;
+      var total = personas.reduce(function (t, p) { return t + p.hh; }, 0);
+      if (!lista.length) cuerpo = '<div class="vacio"><h2>Sin datos</h2><p>No hay checklists vigentes con estos filtros y fechas.</p></div>';
+      else {
+        cuerpo = '<p class="ayuda">' + lista.length + ' checklists · ' + personas.length + (personas.length === 1 ? ' persona' : ' personas') +
+            ' · ' + fmt(total) + ' HH en total' + (fechas.length ? ' · del ' + fmtFecha(fechas[0]) + ' al ' + fmtFecha(fechas[fechas.length - 1]) : '') + '</p>' +
+          (!conDias ? '<p class="ayuda">Elige un rango de 14 días o menos para ver las HH de cada día.</p>' : '') +
+          '<div class="tabla-scroll"><table class="doc-tabla tabla-resumen"><thead><tr><th scope="col">Persona</th><th scope="col">Checklists</th><th scope="col">HH</th>' +
+            (conDias ? fechas.map(function (f) { return '<th scope="col">' + fmtFecha(f).slice(0, 5) + '</th>'; }).join('') : '') + '</tr></thead><tbody>' +
+          personas.map(function (p) {
+            return '<tr><th scope="row"><button type="button" class="btn-link" data-persona="' + esc(p.nombre) + '">' + esc(p.nombre) + '</button></th>' +
+              '<td>' + p.n + '</td><td><strong>' + fmt(p.hh) + '</strong></td>' +
+              (conDias ? fechas.map(function (f) { return '<td>' + (p.dias[f] ? fmt(p.dias[f]) : '') + '</td>'; }).join('') : '') + '</tr>';
+          }).join('') +
+          '<tr class="fila-total"><th scope="row">Total</th><td>' + lista.length + '</td><td><strong>' + fmt(total) + '</strong></td>' +
+            (conDias ? fechas.map(function (f) {
+              return '<td>' + fmt(personas.reduce(function (t, p) { return t + (p.dias[f] || 0); }, 0)) + '</td>';
+            }).join('') : '') + '</tr>' +
+          '</tbody></table></div>' +
+          '<p class="ayuda">HH de cada checklist = (actividades + traslado + espera) × trabajadores, para quien lo envió. Toca un nombre para ver sus checklists.</p>';
+      }
+    }
+    var filtros = [];
+    if (S.filtroTurno !== 'todos') filtros.push('turno ' + S.filtroTurno);
+    if (S.filtroArea !== 'todos') filtros.push('área ' + S.filtroArea);
+    if (S.filtroEstado !== 'todos') filtros.push('estado ' + (ESTADOS[S.filtroEstado] || S.filtroEstado));
+    if (S.filtroPersona !== 'todos') filtros.push('persona ' + S.filtroPersona);
+    if (S.filtroTexto) filtros.push('búsqueda «' + S.filtroTexto + '»');
+    app.innerHTML = barra('Bandeja', 'lista') +
+      '<div class="screen"><div><p class="paso">' + esc(U().cargo) + '</p><h1>Resumen de horas hombre</h1></div>' +
+      cajaFechas() +
+      (filtros.length ? '<p class="ayuda">Con los filtros de la bandeja: ' + esc(filtros.join(', ')) + '. <button type="button" class="btn-link" id="quitar-filtros">Quitarlos</button></p>' : '') +
+      cuerpo + '</div>';
+    engancharFechas(cargarLista);
+    var rt = $('#reintentar');
+    if (rt) rt.addEventListener('click', function () { cargarLista(); });
+    var qf = $('#quitar-filtros');
+    if (qf) qf.addEventListener('click', function () { quitarFiltros(); vistaResumen(); reengancharIr(); });
+    $$('[data-persona]').forEach(function (b) {
+      b.addEventListener('click', function () { quitarFiltros(); S.filtroPersona = b.getAttribute('data-persona'); S.filtroEstado = 'todos'; go('lista'); });
+    });
+  }
+
+  /* ---------- Cambiar mi contraseña (#/clave): para todos los roles ---------- */
+  function vistaClave() {
+    app.innerHTML = barra('Volver', inicio()) +
+      '<form class="screen" id="f-clave" novalidate>' +
+        '<div><p class="paso">' + esc(U().nombre) + '</p><h1>Cambiar contraseña</h1></div>' +
+        '<p class="ayuda">Usa al menos 8 caracteres. No la compartas: con ella se firman los checklists a tu nombre.</p>' +
+        '<div class="campo"><label for="c-actual">Contraseña actual *</label>' +
+          '<input type="password" id="c-actual" autocomplete="current-password" maxlength="128" aria-describedby="err-c-actual">' + campoErr('c-actual') + '</div>' +
+        '<div class="campo"><label for="c-nueva">Contraseña nueva *</label>' +
+          '<input type="password" id="c-nueva" autocomplete="new-password" maxlength="72" aria-describedby="err-c-nueva">' + campoErr('c-nueva') + '</div>' +
+        '<div class="campo"><label for="c-repetir">Repite la contraseña nueva *</label>' +
+          '<input type="password" id="c-repetir" autocomplete="new-password" maxlength="72" aria-describedby="err-c-repetir">' + campoErr('c-repetir') + '</div>' +
+        '<p class="err" id="err-clave" role="alert"></p>' +
+        '<div class="acciones"><button type="submit" class="btn-primario" id="c-guardar">Cambiar contraseña</button></div>' +
+      '</form>';
+    limpiarErroresAlEscribir($('#f-clave'));
+    $('#f-clave').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (S.ocupado) return;
+      var actual = $('#c-actual').value, nueva = $('#c-nueva').value, rep = $('#c-repetir').value, errs = {};
+      if (!actual) errs['c-actual'] = 'Escribe tu contraseña actual.';
+      if (nueva.length < 8) errs['c-nueva'] = 'La contraseña nueva debe tener al menos 8 caracteres.';
+      else if (nueva === actual) errs['c-nueva'] = 'La contraseña nueva debe ser distinta de la actual.';
+      if (!errs['c-nueva'] && rep !== nueva) errs['c-repetir'] = 'No coincide con la contraseña nueva. Escríbela igual.';
+      $('#err-clave').textContent = '';
+      if (aplicarErrores(['c-actual', 'c-nueva', 'c-repetir'], errs)) return;
+      if (!S.senal) { $('#err-clave').textContent = '⚠ No hay señal. Para cambiar la contraseña necesitas conexión.'; return; }
+      S.ocupado = true;
+      var b = $('#c-guardar'); b.disabled = true; b.textContent = 'Guardando…'; b.setAttribute('aria-busy', 'true');
+      pedir('POST', '/api/clave', { actual: actual, nueva: nueva }).then(function (r) {
+        S.ocupado = false;
+        if (r.ok && r.datos.access_token) {
+          guardarSesion({ access_token: r.datos.access_token, refresh_token: r.datos.refresh_token, expires_at: r.datos.expires_at, usuario: r.datos.usuario });
+          toast('Contraseña cambiada. Úsala la próxima vez que entres.');
+          go(inicio()); return;
+        }
+        if (r.status === 401) { irALogin('Tu sesión expiró. Vuelve a iniciar sesión.'); return; }
+        b.disabled = false; b.textContent = 'Cambiar contraseña'; b.removeAttribute('aria-busy');
+        var e2 = (r.datos && r.datos.errores) || {}, map = {};
+        if (e2.actual) map['c-actual'] = e2.actual;
+        if (e2.nueva) map['c-nueva'] = e2.nueva;
+        if (Object.keys(map).length) { aplicarErrores(['c-actual', 'c-nueva', 'c-repetir'], map); return; }
+        $('#err-clave').textContent = '⚠ ' + mensajeDe(r, 'No se pudo cambiar la contraseña.');
+      });
+    });
   }
 
   /* ---------- Detalle de un checklist (#/ver/N): consultar, recibir, editar OT, anular e imprimir ---------- */
@@ -1346,6 +1624,7 @@
       h += '<div class="tarjeta"><h2>N° OT SAP</h2>' + camposOt(c) +
         '<button type="button" class="btn-sec" id="guardar-ot">Guardar N° de OT</button></div>';
     }
+    if (prog && (c.estado === 'enviado' || c.estado === 'recibido')) h += formEditar(c);
     if ((prog && c.estado !== 'anulado') || (supPropio && c.estado === 'enviado')) {
       h += '<details class="tarjeta" id="caja-anular"><summary>Anular este checklist</summary>' +
         '<p class="ayuda">No se borra: queda marcado como anulado, con el motivo, quién y cuándo.</p>' +
@@ -1356,7 +1635,76 @@
     if (supPropio && c.estado === 'recibido') h += '<p class="ayuda">El programador ya lo recibió. Si hay que anularlo, pídeselo a él.</p>';
     if (u.rol === 'planificador') h += '<p class="ayuda">Tu rol solo permite consultar e imprimir.</p>';
     h += '<div class="acciones"><button type="button" class="btn-sec" id="descargar">Ver documento para imprimir o guardar PDF</button></div>';
+    h += historialCambios(c);
     return h;
+  }
+
+  /* Editar un checklist (programador): corrige los datos que el supervisor escribió mal. Queda en el historial. */
+  function formEditar(c) {
+    if (c.acts.some(function (a) { return !a.id; })) return '';
+    function campo(k, etiqueta, control) { return '<div class="campo"><label for="e-' + k + '">' + etiqueta + '</label>' + control + campoErr(k) + '</div>'; }
+    function texto(k, v, max, extra) {
+      return '<input type="text" id="e-' + k + '" maxlength="' + max + '" value="' + esc(v) + '" aria-describedby="err-' + k + '"' + (extra || '') + '>';
+    }
+    return '<details class="tarjeta" id="caja-editar"><summary>Editar datos del checklist</summary>' +
+      '<p class="ayuda">Corrige lo que el supervisor escribió mal. Cada cambio queda guardado en el historial con tu nombre, la fecha y el motivo. ' +
+        'Las horas hombre se recalculan solas.</p>' +
+      campo('area', 'Área *', texto('area', c.area, 80)) +
+      '<div class="fila-2">' +
+        campo('fecha_turno', 'Fecha del turno *', '<input type="date" id="e-fecha_turno" value="' + esc(c.fecha) + '" aria-describedby="err-fecha_turno">') +
+        campo('turno', 'Turno *', '<select id="e-turno" aria-describedby="err-turno">' + ['día', 'noche'].map(function (t) {
+          return '<option value="' + t + '"' + (c.turno === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>') +
+      '</div>' +
+      '<div class="fila-2">' +
+        campo('n_trabajadores', 'Trabajadores *', texto('n_trabajadores', c.trab, 2, ' inputmode="numeric"')) +
+        campo('min_traslado', 'Traslado (min)', texto('min_traslado', c.traslado, 3, ' inputmode="numeric"')) +
+      '</div>' +
+      campo('min_espera_bloqueo', 'Espera de bloqueo (min)', texto('min_espera_bloqueo', c.espera, 3, ' inputmode="numeric"')) +
+      c.acts.map(function (a) {
+        var k = 'act' + a.n + '_';
+        return '<fieldset class="tarjeta"><legend>Actividad ' + a.n + '</legend>' +
+          campo(k + 'equipo', 'Equipo *', texto(k + 'equipo', a.equipo, 80)) +
+          campo(k + 'equipo_actividad', 'Equipo de la actividad *', texto(k + 'equipo_actividad', a.sub, 120)) +
+          campo(k + 'detalle_realizado', 'Detalle realizado *', '<textarea id="e-' + k + 'detalle_realizado" maxlength="2000" aria-describedby="err-' + k + 'detalle_realizado">' + esc(a.detalle) + '</textarea>') +
+          '<div class="fila-2">' +
+            campo(k + 'hora_inicio', 'Inicio *', texto(k + 'hora_inicio', a.inicio, 5, ' inputmode="numeric" placeholder="HH:MM" data-hora')) +
+            campo(k + 'hora_termino', 'Término *', texto(k + 'hora_termino', a.termino, 5, ' inputmode="numeric" placeholder="HH:MM" data-hora')) +
+          '</div></fieldset>';
+      }).join('') +
+      campo('observaciones', 'Observaciones', '<textarea id="e-observaciones" maxlength="2000" aria-describedby="err-observaciones">' + esc(c.obs) + '</textarea>') +
+      campo('motivo_edicion', 'Motivo del cambio *', '<textarea id="e-motivo_edicion" maxlength="300" aria-describedby="err-motivo_edicion" placeholder="Ej: El capataz informó que terminó a las 11:30"></textarea>') +
+      '<button type="button" class="btn-primario" id="guardar-edicion">Guardar cambios</button></details>';
+  }
+
+  var NOMBRE_CAMPO = {
+    area: 'Área', fecha_turno: 'Fecha del turno', turno: 'Turno', observaciones: 'Observaciones', n_trabajadores: 'Trabajadores',
+    min_traslado: 'Traslado (min)', min_espera_bloqueo: 'Espera de bloqueo (min)', n_ot: 'N° OT SAP', equipo: 'Equipo',
+    equipo_actividad: 'Equipo de la actividad', detalle_realizado: 'Detalle realizado', hora_inicio: 'Inicio', hora_termino: 'Término'
+  };
+  function historialCambios(c) {
+    if (!c.cambios || !c.cambios.length) return '';
+    function valor(campo, v) {
+      if (v === null || v === undefined || v === '') return '(vacío)';
+      if (campo === 'fecha_turno') return fmtFecha(v);
+      if (campo === 'hora_inicio' || campo === 'hora_termino') return String(v).slice(0, 5);
+      return v;
+    }
+    var grupos = [];
+    c.cambios.forEach(function (x) {
+      var g = grupos[grupos.length - 1];
+      if (!g || g.hecho_en !== x.hecho_en || g.quien !== x.quien) grupos.push(g = { hecho_en: x.hecho_en, quien: x.quien, motivo: x.motivo, items: [] });
+      g.items.push(x);
+    });
+    return '<details class="tarjeta" id="historial"><summary>Historial de cambios (' + c.cambios.length + ')</summary>' +
+      '<ol class="lista">' + grupos.map(function (g) {
+        return '<li><p><strong>' + esc(fechaHora(g.hecho_en)) + ' · ' + esc(g.quien || '') + '</strong></p>' +
+          (g.motivo ? '<p>Motivo: «' + esc(g.motivo) + '»</p>' : '') +
+          '<ul>' + g.items.map(function (x) {
+            var act = x.id_actividad ? c.acts.filter(function (a) { return String(a.id) === String(x.id_actividad); })[0] : null;
+            return '<li>' + (act ? 'Actividad ' + act.n + ' · ' : '') + esc(NOMBRE_CAMPO[x.campo] || x.campo) + ': ' +
+              esc(valor(x.campo, x.antes)) + ' → <strong>' + esc(valor(x.campo, x.despues)) + '</strong></li>';
+          }).join('') + '</ul></li>';
+      }).join('') + '</ol></details>';
   }
 
   function engancharAcciones(c) {
@@ -1376,7 +1724,11 @@
           Object.keys(errores).forEach(function (k) {
             var m = /^ot_(\d+)$/.exec(k);
             if (m) { var inp = document.getElementById('ot-' + m[1]); mostrarErr('err-ot-' + m[1], errores[k], inp); if (!marcado && inp) inp.focus(); marcado = true; }
-            if (k === 'motivo') { mostrarErr('err-motivo', errores.motivo, $('#motivo')); $('#motivo').focus(); marcado = true; }
+            if (k === 'motivo' && cuerpo.accion === 'anular') { mostrarErr('err-motivo', errores.motivo, $('#motivo')); $('#motivo').focus(); marcado = true; }
+            if (cuerpo.accion === 'editar') {
+              var id = k === 'motivo' ? 'motivo_edicion' : k, inp2 = document.getElementById('e-' + id);
+              if (inp2) { mostrarErr('err-' + id, errores[k], inp2); if (!marcado) inp2.focus(); marcado = true; }
+            }
           });
         }
         if (!marcado) $('#err-accion').textContent = '⚠ ' + mensajeDe(r, 'No se pudo guardar el cambio.') + ' Lo que escribiste sigue aquí.';
@@ -1417,6 +1769,54 @@
     if (m) m.addEventListener('input', function () { mostrarErr('err-motivo', '', m); });
     var bDoc = $('#descargar');
     if (bDoc) bDoc.addEventListener('click', function () { abrirDocumento(c); });
+
+    var bEd = $('#guardar-edicion');
+    if (bEd) {
+      $$('#caja-editar input, #caja-editar textarea, #caja-editar select').forEach(function (inp) {
+        inp.addEventListener('input', function () { mostrarErr('err-' + inp.id.replace(/^e-/, ''), '', inp); });
+      });
+      $$('#caja-editar [data-hora]').forEach(function (inp) {
+        inp.addEventListener('blur', function () { inp.value = normalizarHora(inp.value); });
+      });
+      bEd.addEventListener('click', function () {
+        function v(k) { return document.getElementById('e-' + k).value.trim(); }
+        var errs = {}, ids = [];
+        function req(k, msg) { ids.push(k); if (!v(k)) errs[k] = msg; }
+        req('area', 'Falta el área.');
+        req('fecha_turno', 'Falta la fecha del turno.');
+        req('n_trabajadores', 'Falta el N° de trabajadores.');
+        if (!errs.n_trabajadores && (!esEntero(v('n_trabajadores')) || +v('n_trabajadores') < 1 || +v('n_trabajadores') > 50)) errs.n_trabajadores = 'Es un número entero entre 1 y 50.';
+        ['min_traslado', 'min_espera_bloqueo'].forEach(function (k) { ids.push(k); if (v(k) && (!esEntero(v(k)) || +v(k) > 600)) errs[k] = 'Son minutos enteros, entre 0 y 600.'; });
+        var acts = c.acts.map(function (a) {
+          var k = 'act' + a.n + '_';
+          ['hora_inicio', 'hora_termino'].forEach(function (h) { var el = document.getElementById('e-' + k + h); el.value = normalizarHora(el.value); });
+          req(k + 'equipo', 'Falta el equipo.');
+          req(k + 'equipo_actividad', 'Falta el equipo de la actividad.');
+          req(k + 'detalle_realizado', 'Falta el detalle realizado.');
+          ids.push(k + 'hora_inicio', k + 'hora_termino');
+          if (!HORA_OK.test(v(k + 'hora_inicio'))) errs[k + 'hora_inicio'] = 'Usa HH:MM, por ejemplo 08:30.';
+          if (!HORA_OK.test(v(k + 'hora_termino'))) errs[k + 'hora_termino'] = 'Usa HH:MM, por ejemplo 10:15.';
+          else if (v(k + 'hora_termino') === v(k + 'hora_inicio')) errs[k + 'hora_termino'] = 'No puede ser igual a la de inicio.';
+          return { id_actividad: a.id, equipo: v(k + 'equipo'), equipo_actividad: v(k + 'equipo_actividad'), detalle_realizado: v(k + 'detalle_realizado'),
+            hora_inicio: v(k + 'hora_inicio'), hora_termino: v(k + 'hora_termino') };
+        });
+        var foco = {}; ids.forEach(function (k) { foco[k] = 'e-' + k; });
+        if (aplicarErrores(ids, errs, foco)) return;
+        var datos = {
+          area: v('area'), fecha_turno: v('fecha_turno'), turno: v('turno'), observaciones: v('observaciones'),
+          n_trabajadores: v('n_trabajadores'), min_traslado: v('min_traslado') || 0, min_espera_bloqueo: v('min_espera_bloqueo') || 0, actividades: acts
+        };
+        var igual = datos.area === c.area && datos.fecha_turno === c.fecha && datos.turno === c.turno && datos.observaciones === (c.obs || '') &&
+          +datos.n_trabajadores === +c.trab && +datos.min_traslado === +c.traslado && +datos.min_espera_bloqueo === +c.espera &&
+          acts.every(function (x, i) { var a = c.acts[i]; return x.equipo === a.equipo && x.equipo_actividad === a.sub && x.detalle_realizado === a.detalle && x.hora_inicio === a.inicio && x.hora_termino === a.termino; });
+        if (igual) { $('#err-accion').textContent = '⚠ No cambiaste ningún dato.'; $('#err-accion').scrollIntoView({ block: 'center' }); return; }
+        if (v('motivo_edicion').length < 5) {
+          mostrarErr('err-motivo_edicion', 'Escribe por qué se cambia (al menos 5 caracteres).', $('#e-motivo_edicion')); $('#e-motivo_edicion').focus(); return;
+        }
+        $('#err-accion').textContent = '';
+        accion(bEd, { accion: 'editar', motivo: v('motivo_edicion'), datos: datos }, 'Cambios guardados. Quedaron en el historial.');
+      });
+    }
   }
 
   /* ---------- Diálogo ---------- */
@@ -1525,7 +1925,7 @@
       '<div class="d-top">' + (/sigma/i.test(c.empresa || 'Sigma')
         ? '<img class="d-logo" src="img/logo-sigma.jpg" alt="Sigma">'
         : '<span class="d-marca">' + esc(c.empresa) + '</span>') +
-        '<span class="d-hoja">Hoja ' + n + ' de ' + total + (c.id ? ' · Folio ' + esc(c.id) : ' · Pendiente de envío') + '</span></div>' +
+        '<span class="d-hoja">Hoja ' + n + ' de ' + total + (c.id ? ' · Folio ' + esc(c.id) : (c.previa ? ' · Vista previa, sin enviar' : ' · Pendiente de envío')) + '</span></div>' +
       '<div class="d-barra titulo">CHECK LIST ENTREGA TRABAJOS DE MANTENIMIENTO</div>' +
       '<div class="d-fila f3">' + caja('ÁREA', esc(c.area), [2, 26]) + caja('EQUIPO', esc(c.equipo), [6, 40]) +
         caja('FECHA TURNO', fmtFecha(c.fecha) + ' · ' + esc(c.turno), [10, 44]) + '</div>' +
@@ -1559,18 +1959,23 @@
   function abrirDocumento(c) {
     var hojas = paginar(c);
     var html = hojas.map(function (f, i) { return '<div class="hoja-wrap">' + hojaHtml(c, f, i + 1, hojas.length) + '</div>'; }).join('');
-    docEl.innerHTML =
-      '<div class="doc-barra no-print">' +
-        '<button type="button" class="btn-sec" id="doc-cerrar">‹ Cerrar</button>' +
-        '<button type="button" class="btn-primario" id="doc-imprimir">Imprimir o guardar PDF</button>' +
-        '<p class="ayuda">' + hojas.length + (hojas.length === 1 ? ' hoja' : ' hojas') + ' tamaño carta. En el teléfono, elige una impresora o «Guardar como PDF».' +
-          (c.estado === 'anulado' ? ' <strong>Este checklist está anulado.</strong>' : '') + '</p>' +
-      '</div>' + html;
+    docEl.innerHTML = (c.previa
+      ? '<div class="doc-barra no-print">' +
+          '<button type="button" class="btn-primario" id="doc-cerrar">‹ Volver a la firma</button>' +
+          '<p class="ayuda"><strong>Vista previa: todavía no se envía.</strong> Así va a salir la hoja (' + hojas.length + (hojas.length === 1 ? ' hoja' : ' hojas') +
+            '). Si algo está mal, vuelve y corrige con «Volver». Se imprime después de enviarlo, ya con su folio.</p>' +
+        '</div>'
+      : '<div class="doc-barra no-print">' +
+          '<button type="button" class="btn-sec" id="doc-cerrar">‹ Cerrar</button>' +
+          '<button type="button" class="btn-primario" id="doc-imprimir">Imprimir o guardar PDF</button>' +
+          '<p class="ayuda">' + hojas.length + (hojas.length === 1 ? ' hoja' : ' hojas') + ' tamaño carta. En el teléfono, elige una impresora o «Guardar como PDF».' +
+            (c.estado === 'anulado' ? ' <strong>Este checklist está anulado.</strong>' : '') + '</p>' +
+        '</div>') + html;
     docEl.hidden = false;
     document.body.classList.add('con-doc');
     escalarHojas();
     ctl('doc-cerrar').onclick = cerrarDocumento;
-    ctl('doc-imprimir').onclick = function () { window.print(); };
+    if (ctl('doc-imprimir')) ctl('doc-imprimir').onclick = function () { window.print(); };
     ctl('doc-cerrar').focus();
   }
   function escalarHojas() {
