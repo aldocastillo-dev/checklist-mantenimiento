@@ -16,6 +16,12 @@ Avance 8, Parte B: quién entra al sistema, qué puede hacer cada rol con el che
 - **Catálogo de áreas, equipos y sub equipos:** todos los que iniciaron sesión lo leen (lo necesitan para llenar el checklist). Solo el **programador** agrega, renombra, quita o reactiva. Nadie lo borra: «quitar» lo desactiva.
 - **Documento para imprimir:** lo puede sacar cualquiera que pueda ver el checklist (el supervisor el suyo; el programador y el planificador, todos).
 
+**Mejoras del programador (enero de 2027):**
+- **Editar los datos de un checklist** (cabecera y actividades): solo el **programador**, mientras esté enviado o recibido, con motivo obligatorio. La base lo revisa tres veces: la función `editar_reporte` exige el rol, un trigger rechaza que otro rol cambie esas columnas aunque mande la petición directo, y las políticas RLS siguen decidiendo qué filas ve cada uno.
+- **Historial de cambios** (tabla `cambios`): lo escriben solo los triggers de la base; nadie lo inserta, cambia ni borra. Lo ve quien puede ver el checklist (el supervisor, el de sus checklists). También anota los cambios de N° de OT.
+- **Resumen de HH y exportar a Excel:** programador y planificador, con los checklists que ya pueden ver. No dan acceso a nada nuevo.
+- **Cambiar la propia contraseña:** todos los roles, solo la suya y conociendo la actual.
+
 En la aplicación hay **dos cuentas de prueba**, con datos ficticios: un supervisor y un programador. El planificador está definido en la base y en las políticas, pero sin cuenta de prueba. Las credenciales se envían por correo a la profesora y **no están en el repositorio**.
 
 ## Denegación por defecto

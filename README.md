@@ -32,7 +32,8 @@ Las cuentas las crea el programador en Supabase. Las cuentas de prueba (un super
 > Límites conocidos, decididos y no olvidados:
 > - No se conecta con SAP: el programador sigue cargando horas y OT a mano.
 > - No reemplaza la firma de quien recibe: se firma sobre la hoja impresa.
-> - Cada persona todavía no puede cambiar su propia contraseña, y no hay recuperación por correo.
+> - Cada persona cambia su contraseña en la app, pero si la olvida no hay recuperación por correo: se la cambia el programador.
+> - La exportación a Excel llena las columnas de lo real; lo programado (aviso, tipo, HH programadas) sigue viniendo de SAP.
 > - Sin señal, el checklist queda guardado en el navegador del teléfono. Si se borran los datos del navegador antes de recuperar señal, se pierde.
 > - No cubre la ART ni otras especialidades (eléctrica, instrumentación).
 >

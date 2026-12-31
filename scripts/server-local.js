@@ -1,5 +1,5 @@
 'use strict';
-/* Servidor local para probar la PoC sin Vercel: sirve la carpeta src/ y las funciones /api/checklists, /api/sesion y /api/catalogo.
+/* Servidor local para probar la PoC sin Vercel: sirve la carpeta src/ y las funciones /api/checklists, /api/sesion, /api/catalogo y /api/clave.
    Uso: node --env-file=.env scripts/server-local.js   (abre http://localhost:3000) */
 const http = require('http');
 const fs = require('fs');
@@ -7,7 +7,8 @@ const path = require('path');
 const FUNCIONES = {
   '/api/checklists': require('../src/api/checklists.js'),
   '/api/sesion': require('../src/api/sesion.js'),
-  '/api/catalogo': require('../src/api/catalogo.js')
+  '/api/catalogo': require('../src/api/catalogo.js'),
+  '/api/clave': require('../src/api/clave.js')
 };
 
 const RAIZ = path.join(__dirname, '..', 'src');

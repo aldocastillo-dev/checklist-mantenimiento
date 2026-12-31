@@ -219,3 +219,27 @@ Herramienta utilizada: Claude (Anthropic).
   - El script de enlaces no encontró rutas ni anclas rotas.
   - Los botones nombrados en la guía de uso coinciden con los de `src/app.js` (Entrar, Siguiente, Firmar, Limpiar, Guardar y enviar, Ver documento para imprimir, Marcar como recibido, Guardar N° de OT, Anular).
   - La prueba del computador ajeno queda pendiente y su tabla, vacía, en la guía técnica, para registrar dónde se trabe quien la haga.
+
+## Encargo 15: Mejoras del programador (enero 2027)
+**Encargo al agente (contexto, intención, restricciones y verificación):**
+- **Contexto:** con el Turno A usando la app, el programador pidió buscar mejor en la bandeja, filtrar por quien envió, corregir checklists sin SQL, ver las horas hombre por persona, que cada uno cambie su contraseña y ayudarse con el Excel de cumplimiento diario que se llena a mano. Los mecánicos, además, contaron que veían errores recién al imprimir, cuando ya lo habían enviado y no podían corregirlo: pidieron ver la hoja antes de enviar.
+- **Intención:** cerrar dos pendientes de la deuda técnica (cambio de contraseña y edición con registro) y acercar la app al trabajo diario del programador, en un solo PR.
+- **Restricciones:**
+  - Editar deja rastro: quién, cuándo, qué valor había, cuál quedó y por qué. Nadie borra ni altera ese historial.
+  - Los permisos los revisa la base, no solo la pantalla.
+  - El formato del documento oficial no cambia.
+  - El Excel real tiene nombres de trabajadores: no entra al repositorio ni a las capturas.
+- **Verificación:** pruebas contra una copia local de PostgreSQL con PostgREST: de base (permisos y triggers), de servidor (respuestas por rol) y de navegador (cada pantalla nueva), más la regresión del flujo completo.
+
+**Registro:**
+- **Objetivo:** que el programador encuentre, corrija y resuma sin salir de la app.
+- **Instrucción entregada:** la lista de mejoras elegidas por Aldo, el código del repositorio y una copia del programa semanal en Excel (hojas Lunes a Domingo, Cumplimiento y TOTAL HH).
+- **Respuesta obtenida:** búsqueda y filtros nuevos en la bandeja, rango de fechas pedido al servidor, edición con historial, resumen de HH por persona, cambio de contraseña, exportación a CSV con las columnas de las hojas diarias y vista previa de la hoja oficial antes de enviar (sin folio y sin botón de imprimir, para que no salga en papel una hoja sin enviar).
+- **Qué se aceptó y qué se corrigió:**
+  - **Turno A/B (propuesta del agente, por confirmar con Aldo).** En la hoja del programa, la columna Turno lleva la letra de la cuadrilla, no día o noche, y la app no la guarda. Como la cuadrilla de día cambia según la semana, al exportar se elige qué letra estuvo de día.
+  - **Lo programado (aclarado).** Aviso, tipo y HH programadas vienen de SAP; la exportación llena solo lo real y deja esas columnas vacías.
+  - **Los filtros quedaban de una cuenta a otra (corregido).** Las pruebas mostraron que, al salir y entrar con otra cuenta, la bandeja seguía filtrada por la persona elegida antes. Ahora se limpian al cerrar sesión.
+- **Cómo se verificó:**
+  - Base: el supervisor y el planificador no pueden editar, ni con la función ni directo a la tabla; el historial no se puede insertar a mano; un capataz no ve el historial de un checklist ajeno.
+  - Servidor: 26 casos (rango de fechas, edición por rol, motivo, actividades ajenas, checklist anulado, contraseña corta, igual, actual mala y cambio correcto).
+  - Navegador: los filtros, la búsqueda, el rango, el CSV (BOM, separador «;», coma decimal, comillas y fórmulas escapadas), el resumen, la edición con historial y el cambio de contraseña por rol. La regresión del flujo completo pasó sin fallas, incluida la vista previa: muestra las actividades y la firma, no crea ningún checklist y al cerrarla la firma sigue dibujada.

@@ -3,7 +3,9 @@
    GET              → lista de reportes que la persona puede ver (RLS decide cuáles), con sus actividades
    GET   ?id=N      → un reporte con su firma (404 si no existe o no es de la persona)
    POST             → crea un reporte con sus actividades (solo supervisor o capataz)
-   PATCH ?id=N      → recibir, editar los N° de OT de las actividades o anular (baja lógica), según el rol
+   GET   ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD → los de ese rango de fechas de turno (hasta 1000)
+   PATCH ?id=N      → recibir, editar los N° de OT de las actividades, anular (baja lógica) o editar los datos
+                      (solo el programador, con motivo; la base anota cada cambio en «cambios»), según el rol
    Denegar por defecto: el servidor revisa la sesión y el rol antes de cada acción, y la base lo vuelve a revisar con RLS. */
 const { validar, validarAccion } = require('./_validar');
 const { db, ErrorHttp, ErrorServicio } = require('./_supa');
@@ -56,15 +58,49 @@ async function uno(id, token) {
   return filas[0];
 }
 
+// Historial de cambios de un checklist, con el nombre de quien cambió. Si la base todavía no tiene la tabla
+// «cambios» (no se ha vuelto a ejecutar schema.sql), se devuelve vacío en vez de fallar.
+async function historial(id, token) {
+  let filas;
+  try { filas = await db('cambios?select=id_actividad,campo,antes,despues,motivo,hecho_por,hecho_en&id_checklist=eq.' + id + '&order=hecho_en.desc,id.desc&limit=200', { token }); }
+  catch (e) { if (e instanceof ErrorServicio) return []; throw e; }
+  const ids = [...new Set((filas || []).map((f) => f.hecho_por).filter(Boolean))];
+  const nombres = {};
+  if (ids.length) {
+    const p = await db('perfiles?select=id,nombre&id=in.(' + ids.map(encodeURIComponent).join(',') + ')', { token });
+    (p || []).forEach((x) => { nombres[x.id] = x.nombre; });
+  }
+  return (filas || []).map((f) => Object.assign(f, { quien: f.hecho_por ? (nombres[f.hecho_por] || 'otra cuenta') : 'administrador' }));
+}
+
+function fechaParam(req, k) {
+  const v = req.query && req.query[k] !== undefined ? req.query[k] : new URL(req.url, 'http://x').searchParams.get(k);
+  if (v === null || v === undefined || v === '') return null;
+  const s = String(v);
+  const d = new Date(s + 'T00:00:00Z');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) {
+    throw new ErrorHttp(400, 'validacion', 'Las fechas del filtro no son válidas. Usa el formato AAAA-MM-DD.');
+  }
+  return s;
+}
+
 async function listar(req, res, u) {
   const id = idDe(req);
   if (id === 'invalido') throw NO_ENCONTRADO;
   if (id) {
     const [f] = await conAutores([await uno(id, u.token)], u.token);
+    f.cambios = await historial(id, u.token);
     return res.status(200).json({ checklist: f });
   }
-  const filas = await db('checklists?select=' + COLS_LISTA + ',' + COLS_ACT + '&order=creado_en.desc&limit=200', { token: u.token });
-  return res.status(200).json({ checklists: await conAutores(filas || [], u.token) });
+  // Sin rango: los 200 más recientes. Con rango de fechas de turno: todos los del rango (hasta 1000).
+  const desde = fechaParam(req, 'desde'), hasta = fechaParam(req, 'hasta');
+  if (desde && hasta && desde > hasta) throw new ErrorHttp(400, 'validacion', 'La fecha «desde» es posterior a la fecha «hasta».');
+  let q = 'checklists?select=' + COLS_LISTA + ',' + COLS_ACT + '&order=fecha_turno.desc,creado_en.desc';
+  if (desde) q += '&fecha_turno=gte.' + desde;
+  if (hasta) q += '&fecha_turno=lte.' + hasta;
+  q += '&limit=' + (desde || hasta ? 1000 : 200);
+  const filas = await db(q, { token: u.token });
+  return res.status(200).json({ checklists: await conAutores(filas || [], u.token), limite: desde || hasta ? 1000 : 200 });
 }
 
 async function crear(req, res, u) {
@@ -117,6 +153,22 @@ async function cambiar(req, res, u) {
       if (e instanceof ErrorHttp && e.estado === 409) throw new ErrorHttp(409, 'estado', 'Otra persona cambió este checklist recién. Actualiza la lista y revisa su estado.');
       throw e;
     }
+  } else if (datos.accion === 'editar') {
+    if (u.rol !== 'programador') throw new ErrorHttp(403, 'sin_permiso', 'Tu rol (' + u.cargo + ') no permite editar checklists. Solo el programador los corrige.');
+    if (actual.estado === 'anulado') throw new ErrorHttp(409, 'estado', yaEsta.anulado);
+    const propias = (actual.actividades || []).map((a) => String(a.id_actividad));
+    const recibidas = datos.cambios.actividades.map((a) => a.id_actividad);
+    if (propias.indexOf('null') >= 0) throw new ErrorHttp(409, 'estado', 'Este checklist se creó con la versión anterior: el administrador debe volver a ejecutar supabase/schema.sql antes de editarlo.');
+    if (recibidas.length !== propias.length || recibidas.some((k) => propias.indexOf(k) < 0)) {
+      return res.status(400).json({ error: 'validacion', mensaje: 'Las actividades no corresponden a este checklist. Actualiza y vuelve a intentar.', errores: { actividades: 'Las actividades no corresponden a este checklist.' } });
+    }
+    try {
+      await db('rpc/editar_reporte', { method: 'POST', body: { p_id: Number(id), p: datos.cambios, p_motivo: datos.motivo }, token: u.token });
+    } catch (e) {
+      if (e instanceof ErrorHttp && e.estado === 409) throw new ErrorHttp(409, 'estado', 'Otra persona cambió este checklist recién. Actualiza y revisa su estado.');
+      if (e instanceof ErrorServicio) throw new ErrorHttp(503, 'sin_edicion', 'No se pudo editar. Si es la primera vez, el administrador debe volver a ejecutar supabase/schema.sql en Supabase.');
+      throw e;
+    }
   } else {                                 // anular
     if (u.rol === 'programador') {
       if (actual.estado === 'anulado') throw new ErrorHttp(409, 'estado', yaEsta.anulado);
@@ -133,6 +185,7 @@ async function cambiar(req, res, u) {
     if (!Array.isArray(filas) || !filas[0]) throw new ErrorHttp(409, 'estado', 'Otra persona cambió este checklist recién. Actualiza la lista y revisa su estado.');
   }
   const [f] = await conAutores([await uno(id, u.token)], u.token);
+  f.cambios = await historial(id, u.token);
   return res.status(200).json({ checklist: f });
 }
 
