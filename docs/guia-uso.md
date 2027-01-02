@@ -22,13 +22,14 @@ El checklist tiene tres pasos. **Nada se envía hasta que tocas «Guardar y envi
 
 **Paso 1 · Área y actividades**
 
-1. Elige el **área**. Si el área no tiene equipos en la lista (por ejemplo, Superficie), escribe dónde fue el trabajo en el campo **Ubicación o equipo**.
-2. Para cada actividad, elige el **equipo** y el **sub equipo**. Si no están en la lista, elige **Otro (escribir)** y escríbelo.
-3. Escribe el **detalle realizado**. Si ya lo tienes en WhatsApp o en las notas del teléfono, mantén el dedo sobre el texto, toca **Copiar** y aquí **Pegar**.
-4. Pon la hora de **inicio** y de **término** en formato de 24 horas (por ejemplo, `14:00`).
-5. El **N° de OT** puede quedar vacío si no lo tienes a mano: el programador lo completa después.
-6. Si hiciste más de una actividad en la misma área, toca **+ Añadir otra actividad en esta área**.
-7. Toca **Siguiente**.
+1. Revisa la **fecha y el turno**. Vienen puestos según la hora del teléfono. **El turno noche lleva la fecha del día en que empezó**: el que empieza el 30 a las 20:00 es del 30, aunque lo envíes el 31 de madrugada. Si pones una fecha posterior al turno actual, la app te avisa.
+2. Elige el **área**. Si el área no tiene equipos en la lista (por ejemplo, Superficie), escribe dónde fue el trabajo en el campo **Ubicación o equipo**.
+3. Para cada actividad, elige el **equipo** y el **sub equipo**. Si no están en la lista, elige **Otro (escribir)** y escríbelo.
+4. Escribe el **detalle realizado**. Si ya lo tienes en WhatsApp o en las notas del teléfono, mantén el dedo sobre el texto, toca **Copiar** y aquí **Pegar**.
+5. Pon la hora de **inicio** y de **término** en formato de 24 horas (por ejemplo, `14:00`).
+6. El **N° de OT** puede quedar vacío si no lo tienes a mano: el programador lo completa después.
+7. Si hiciste más de una actividad en la misma área, toca **+ Añadir otra actividad en esta área**.
+8. Toca **Siguiente**.
 
 ![Paso 1 con dos actividades](img/vf/01-dos-actividades.png)
 
@@ -73,8 +74,10 @@ Si tocas **Guardar y enviar** sin señal, aparece **«Pendiente de envío»**. E
 1. En **Bandeja** ves todos los checklists. Para encontrar uno:
    - **Buscar:** escribe el folio, un N° de OT o parte del nombre del equipo.
    - **Estado, Turno, Área y Enviado por:** muestran solo los que coinciden. **Enviado por** es la persona que lo mandó.
-   - **Fechas del turno:** elige desde y hasta y toca **Aplicar fechas**, o toca **Últimos 7 días**. Sin fechas, la bandeja muestra los 200 más recientes.
+   - **Fechas del turno:** elige desde y hasta y toca **Aplicar fechas**, o toca **Últimos 7 días**. Sin fechas, la bandeja muestra los 200 enviados más recientemente.
+   - **Ordenar por:** **Fecha de envío** (viene así) pone arriba lo último que llegó, aunque sea de un turno antiguo: así no se te pasa un checklist atrasado. **Fecha del turno** los ordena por el turno que declararon, útil para revisar un día completo.
    - Arriba de la lista ves cuántos checklists hay y cuántas horas hombre suman, sin contar los anulados.
+   - Cada tarjeta dice cuándo se **envió**. Si un checklist se envió más de una hora antes de que empezara el turno que dice, o más de un día después de que terminó, sale **⚠** con el motivo y un aviso arriba de la lista. Con **Estado → ⚠ Revisar fecha** ves solo esos. Si la fecha está mal, corrígela con **Editar datos del checklist**.
 2. Abre uno con **Ver detalle**.
 3. Completa o corrige el **N° de OT de cada actividad** y toca **Guardar N° de OT**.
 4. Toca **Marcar como recibido**.
