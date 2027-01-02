@@ -47,7 +47,8 @@
     mios: { estado: 'nada', datos: [] },           // mis checklists, para las horas del turno y los cruces
     filtroEstado: 'todos', filtroTurno: 'todos', filtroArea: 'todos',
     filtroPersona: 'todos', filtroTexto: '', rango: { desde: '', hasta: '' },   // bandeja: persona, búsqueda y fechas
-    turnoDiaExcel: 'A',                                                          // exportar: qué letra es el turno día
+    turnoDiaExcel: 'A',
+    orden: 'envio',                                                              // bandeja: 'envio' o 'turno'                                                          // exportar: qué letra es el turno día
     detalle: { estado: 'cargando', dato: null, status: 0, mensaje: '' },
     catalogo: leerCatalogo(),
     cat: { estado: 'nada', mensaje: '', verQuitados: false },
@@ -103,7 +104,7 @@
     S.pendientes = [];
     S.mios = { estado: 'nada', datos: [] };
     S.lista = { estado: 'cargando', datos: [], status: 0, mensaje: '' };
-    quitarFiltros(); S.rango = { desde: '', hasta: '' };   // la próxima cuenta parte sin los filtros de la anterior
+    quitarFiltros(); S.rango = { desde: '', hasta: '' }; S.orden = 'envio';   // la próxima cuenta parte sin los filtros de la anterior
     S.avisoLogin = mensaje || '';
     go('login');
   }
@@ -218,7 +219,7 @@
   }
   function nuevoBorrador() {
     return {
-      area: '', areaOtra: '', fecha: hoy(), turno: turnoAhora(),
+      area: '', areaOtra: '', fecha: fechaTurnoAhora(), turno: turnoAhora(), fechaAuto: true,
       acts: [nuevaAct()], abierta: 0,
       obs: '', n_trabajadores: trabajadoresInicial(), min_traslado: '0', min_espera_bloqueo: '0',
       p1Ok: false, p2Ok: false,
@@ -257,6 +258,7 @@
     return (h >= 8 && h < 20) ? 'día' : 'noche';
   }
   // Fecha del turno: el turno noche que empezó ayer a las 20:00 sigue siendo de ayer hasta las 08:00.
+  function isoFecha(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function fechaTurnoAhora() {
     var d = new Date();
     if (d.getHours() < 8) d.setDate(d.getDate() - 1);
@@ -340,6 +342,20 @@
     if (!iso) return '';
     var d = new Date(iso);
     return d.toLocaleDateString('es-CL') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  // ¿La fecha del turno calza con cuándo se envió? Turno día: 08:00 a 20:00; noche: 20:00 a 08:00 del día siguiente.
+  // Si se envió más de una hora antes de que empezara ese turno, la fecha está mal (típico: el turno noche enviado de madrugada
+  // con la fecha del día siguiente). Si se envió más de un día después de que terminó, se envió atrasado.
+  function revisarFecha(c) {
+    if (!c.creadoEn || !c.fecha || c.estado === 'pendiente') return null;
+    var ini = new Date(c.fecha + (c.turno === 'noche' ? 'T20:00:00' : 'T08:00:00'));
+    var fin = new Date(ini.getTime() + 12 * 3600 * 1000), env = new Date(c.creadoEn);
+    if (isNaN(ini) || isNaN(env)) return null;
+    if (env < new Date(ini.getTime() - 3600 * 1000)) return { tipo: 'antes', texto: 'Se envió el ' + fechaHora(c.creadoEn) + ', antes de que empezara el turno ' + c.turno + ' del ' + fmtFecha(c.fecha) + '. Revisa la fecha y el turno.' };
+    var horas = (env - fin) / 3600000;
+    var dias = Math.floor(horas / 24);
+    if (dias >= 1) return { tipo: 'tarde', texto: 'Se envió más de ' + dias + (dias === 1 ? ' día' : ' días') + ' después de terminado el turno (' + fechaHora(c.creadoEn) + ').' };
+    return null;
   }
   function etiquetaEstado(e) { return '<span class="estado estado-' + esc(e) + '">' + esc(ESTADOS[e] || e) + '</span>'; }
 
@@ -656,6 +672,9 @@
 
   function vistaP1() {
     var d = S.draft;
+    // Mientras nadie haya tocado la fecha ni el turno, siguen a la hora actual (un borrador abierto antes de las
+    // 20:00 y llenado de madrugada queda en el turno noche que corresponde).
+    if (d.fechaAuto && !d.p1Ok) { d.fecha = fechaTurnoAhora(); d.turno = turnoAhora(); }
     var areas = areasCat();
     var resumenes = '';
     d.acts.forEach(function (a, i) { if (i !== d.abierta) resumenes += resumenAct(a, i, d); });
@@ -666,14 +685,7 @@
       '<form class="screen" id="f1" novalidate>' +
         '<div id="aviso-pend" role="status"></div>' +
         '<div><p class="paso">Paso 1 de 3</p><h1>Nuevo checklist</h1></div>' +
-        '<p class="ayuda">Son los mismos recuadros de la hoja del check list: un área y las actividades que hiciste en ella. Los campos con * son obligatorios.</p>' +
-
-        '<div class="campo"><label for="area">Área *</label>' +
-          '<select id="area" aria-describedby="err-area">' + opciones(areas, d.area, true) + '</select>' +
-          '<div class="campo" id="wrap-areaOtra"' + (d.area === '__otro' ? '' : ' hidden') + '><label for="areaOtra">Nombre del área *</label>' +
-          '<p class="ayuda" id="ayuda-areaOtra">No está en la lista: escríbela aquí.</p>' +
-          '<input type="text" id="areaOtra" maxlength="80" aria-describedby="ayuda-areaOtra" placeholder="Ej: Taller" value="' + esc(d.areaOtra) + '"></div>' +
-          campoErr('area') + '</div>' +
+        '<p class="ayuda">Son los mismos recuadros de la hoja del check list: el turno, un área y las actividades que hiciste en ella. Los campos con * son obligatorios.</p>' +
 
         '<div class="fila-2">' +
           '<div class="campo"><label for="fecha">Fecha del turno *</label>' +
@@ -682,7 +694,16 @@
             '<select id="turno"><option value="día"' + (d.turno === 'día' ? ' selected' : '') + '>Día</option>' +
             '<option value="noche"' + (d.turno === 'noche' ? ' selected' : '') + '>Noche</option></select></div>' +
         '</div>' +
-        '<p class="ayuda">Fecha y turno vienen preseleccionados según la hora del teléfono. Cámbialos si reportas otro turno.</p>' +
+        '<p class="ayuda">Fecha y turno vienen preseleccionados según la hora del teléfono. <strong>El turno noche lleva la fecha del día en que empezó</strong> ' +
+          '(el que empieza el 30 a las 20:00 es del 30, aunque lo envíes el 31 de madrugada). Cámbialos si reportas otro turno.</p>' +
+        '<div id="aviso-fecha" role="status"></div>' +
+
+        '<div class="campo"><label for="area">Área *</label>' +
+          '<select id="area" aria-describedby="err-area">' + opciones(areas, d.area, true) + '</select>' +
+          '<div class="campo" id="wrap-areaOtra"' + (d.area === '__otro' ? '' : ' hidden') + '><label for="areaOtra">Nombre del área *</label>' +
+          '<p class="ayuda" id="ayuda-areaOtra">No está en la lista: escríbela aquí.</p>' +
+          '<input type="text" id="areaOtra" maxlength="80" aria-describedby="ayuda-areaOtra" placeholder="Ej: Taller" value="' + esc(d.areaOtra) + '"></div>' +
+          campoErr('area') + '</div>' +
 
         '<h2 class="sub-titulo">Actividades en esta área</h2>' +
         (resumenes ? '<ul class="lista act-lista">' + resumenes + '</ul>' : '') +
@@ -697,6 +718,18 @@
       '</form>';
 
     var a = d.acts[d.abierta];
+    function avisoFecha() {
+      var f = $('#fecha').value, t = $('#turno').value, el = $('#aviso-fecha'), msg = '';
+      var ft = fechaTurnoAhora(), sig = new Date(ft + 'T12:00:00'); sig.setDate(sig.getDate() + 1);
+      if (f && f > ft && !(f === isoFecha(sig) && t === 'día' && turnoAhora() === 'noche' && new Date().getHours() >= 6)) {
+        msg = 'Esa fecha es posterior al turno actual (' + fmtFecha(ft) + ' ' + turnoAhora() + '). Revisa que sea la fecha del turno en que se hizo el trabajo.';
+      }
+      el.innerHTML = msg ? '<div class="banner-error"><strong>⚠ Revisa la fecha</strong><p>' + esc(msg) + '</p></div>' : '';
+    }
+    ['fecha', 'turno'].forEach(function (k) {
+      $('#' + k).addEventListener('change', function () { d.fechaAuto = false; avisoFecha(); });
+    });
+    avisoFecha();
     function guardar() {
       d.area = $('#area').value;
       d.areaOtra = $('#areaOtra').value;
@@ -1210,7 +1243,8 @@
   function filtrarLista(datos) {
     var q = normalizarBusqueda(S.filtroTexto);
     return datos.filter(function (c) {
-      if (S.filtroEstado !== 'todos' && c.estado !== S.filtroEstado) return false;
+      if (S.filtroEstado === 'revisar') { var rv = revisarFecha(c); if (!rv || c.estado === 'anulado') return false; }
+      else if (S.filtroEstado !== 'todos' && c.estado !== S.filtroEstado) return false;
       if (S.filtroTurno !== 'todos' && c.turno !== S.filtroTurno) return false;
       if (S.filtroArea !== 'todos' && c.area !== S.filtroArea) return false;
       if (S.filtroPersona !== 'todos' && (c.autor || '') !== S.filtroPersona) return false;
@@ -1218,7 +1252,16 @@
       if (String(c.id) === q.replace(/^#/, '')) return true;
       var texto = [c.area, c.equipo, c.obs].concat(c.acts.map(function (a) { return [a.n_ot, a.equipo, a.sub, a.detalle].join(' '); })).join(' ');
       return normalizarBusqueda(texto).indexOf(q) >= 0;
-    });
+    }).sort(ordenLista);
+  }
+  // Orden de la bandeja: por fecha de envío (lo último que llegó, arriba) o por fecha del turno (noche sobre día).
+  function ordenLista(a, b) {
+    var ea = a.creadoEn || '', eb = b.creadoEn || '';
+    if (S.orden === 'turno') {
+      if (a.fecha !== b.fecha) return a.fecha < b.fecha ? 1 : -1;
+      if (a.turno !== b.turno) return a.turno === 'noche' ? -1 : 1;
+    }
+    return ea < eb ? 1 : ea > eb ? -1 : b.id - a.id;
   }
   function hayFiltros() {
     return S.filtroEstado !== 'todos' || S.filtroTurno !== 'todos' || S.filtroArea !== 'todos' || S.filtroPersona !== 'todos' || !!S.filtroTexto;
@@ -1249,7 +1292,13 @@
         cuerpo = '<div class="vacio"><h2>Sin resultados</h2><p>No hay checklists con estos filtros.</p>' +
           '<button type="button" class="btn-sec" id="reset-filtros">Quitar filtros</button></div>';
       } else {
-        cuerpo = '<p class="ayuda" id="conteo">' + lista.length + (lista.length === 1 ? ' checklist' : ' checklists') +
+        var porRevisar = L.datos.filter(function (c) { return c.estado !== 'anulado' && revisarFecha(c); }).length;
+        cuerpo = (porRevisar && S.filtroEstado !== 'revisar'
+            ? '<div class="banner-error" role="status"><strong>⚠ ' + porRevisar + (porRevisar === 1 ? ' checklist tiene' : ' checklists tienen') + ' la fecha por revisar</strong>' +
+              '<p>Se enviaron antes de que empezara su turno, o mucho después.</p>' +
+              '<button type="button" class="btn-sec" id="ver-revisar">Ver cuáles</button></div>'
+            : '') +
+          '<p class="ayuda" id="conteo">' + lista.length + (lista.length === 1 ? ' checklist' : ' checklists') +
             ' · ' + fmt(hhTotal) + ' horas hombre' + (vigentes.length < lista.length ? ' (sin contar anulados)' : '') +
             (L.datos.length >= (L.limite || 200) ? '. Se muestran los ' + (L.limite || 200) + ' más recientes: usa las fechas para ver otros.' : '') + '</p>' +
           '<ul class="lista">' + lista.map(tarjetaChecklist).join('') + '</ul>';
@@ -1280,10 +1329,12 @@
           '<input type="search" id="f-buscar" value="' + esc(S.filtroTexto) + '" placeholder="Folio, N° de OT o equipo" autocomplete="off" aria-describedby="ayuda-buscar">' +
           '<p class="ayuda" id="ayuda-buscar">Escribe el folio (ej: 152), un N° de OT o parte del nombre de un equipo.</p></div>' +
         '<div class="filtros">' +
-          sel('f-estado', 'Estado', ['todos', 'enviado', 'recibido', 'anulado'], S.filtroEstado, { todos: 'Todos', enviado: 'Enviado', recibido: 'Recibido', anulado: 'Anulado' }) +
+          sel('f-estado', 'Estado', ['todos', 'enviado', 'recibido', 'anulado', 'revisar'], S.filtroEstado,
+            { todos: 'Todos', enviado: 'Enviado', recibido: 'Recibido', anulado: 'Anulado', revisar: '⚠ Revisar fecha' }) +
           sel('f-turno', 'Turno', ['todos', 'día', 'noche'], S.filtroTurno, { todos: 'Todos' }) +
           sel('f-area', 'Área', ['todos'].concat(areas), S.filtroArea, { todos: 'Todas' }) +
           (!sup ? sel('f-persona', 'Enviado por', ['todos'].concat(personas), S.filtroPersona, { todos: 'Todas las personas' }) : '') +
+          sel('f-orden', 'Ordenar por', ['envio', 'turno'], S.orden, { envio: 'Fecha de envío', turno: 'Fecha del turno' }) +
         '</div>' +
         cajaFechas() +
         (hayFiltros() && L.estado === 'ok' && L.datos.length ? '<button type="button" class="btn-link" id="quitar-filtros">Quitar filtros</button>' : '') +
@@ -1298,6 +1349,7 @@
     $('#f-estado').addEventListener('change', function (e) { S.filtroEstado = e.target.value; redibujar('f-estado'); });
     $('#f-turno').addEventListener('change', function (e) { S.filtroTurno = e.target.value; redibujar('f-turno'); });
     $('#f-area').addEventListener('change', function (e) { S.filtroArea = e.target.value; redibujar('f-area'); });
+    $('#f-orden').addEventListener('change', function (e) { S.orden = e.target.value; redibujar('f-orden'); });
     var fp = $('#f-persona');
     if (fp) fp.addEventListener('change', function (e) { S.filtroPersona = e.target.value; redibujar('f-persona'); });
     var espera = null;
@@ -1310,6 +1362,8 @@
     if (rf) rf.addEventListener('click', function () { quitarFiltros(); redibujar(); });
     if (qf) qf.addEventListener('click', function () { quitarFiltros(); redibujar(); });
     engancharExportar();
+    var vr = $('#ver-revisar');
+    if (vr) vr.addEventListener('click', function () { S.filtroEstado = 'revisar'; redibujar('f-estado'); });
     var rt = $('#reintentar');
     if (rt) rt.addEventListener('click', function () { cargarLista(); });
     pintarAvisoPendientes();
@@ -1325,7 +1379,8 @@
       '<h2>Folio ' + esc(c.id) + ' · ' + esc(c.area) + '</h2>' +
       '<p>' + esc(c.equipo) + ' · ' + c.acts.length + (c.acts.length === 1 ? ' actividad' : ' actividades') + '</p>' +
       '<p>' + fmtFecha(c.fecha) + ' · turno ' + esc(c.turno) + (esSupervisor() ? '' : ' · ' + esc(c.autor || 'sin autor (prueba anterior)')) + '</p>' +
-      '<p>Estado: ' + etiquetaEstado(c.estado) + '</p>' +
+      '<p>Estado: ' + etiquetaEstado(c.estado) + ' · enviado ' + esc(fechaHora(c.creadoEn)) + '</p>' +
+      (revisarFecha(c) && c.estado !== 'anulado' ? '<p class="aviso-fecha">⚠ ' + esc(revisarFecha(c).texto) + '</p>' : '') +
       '<p>' + resumenOt(c) + ' · Horas hombre: ' + fmt(c.hh) + '</p>' +
       '<div class="card-botones"><a class="btn-sec" href="#/ver/' + esc(c.id) + '">Ver detalle</a></div>' +
       '</li>';
@@ -1575,6 +1630,8 @@
     return '<div class="tarjeta' + (c.estado === 'anulado' ? ' anulado' : '') + '">' +
       '<p>Estado: ' + etiquetaEstado(c.estado) + '</p>' +
       (c.estado === 'recibido' ? '<p>Recibido el ' + esc(fechaHora(c.recibidoEn)) + '</p>' : '') +
+      (revisarFecha(c) && c.estado !== 'anulado' ? '<p class="aviso-fecha">⚠ ' + esc(revisarFecha(c).texto) +
+        (U().rol === 'programador' ? ' Si está mal, corrígela en «Editar datos del checklist».' : '') + '</p>' : '') +
       (c.estado === 'anulado' ? '<p><strong>Anulado</strong> el ' + esc(fechaHora(c.anuladoEn)) + '. Motivo: «' + esc(c.motivo) + '»</p>' +
         '<p class="ayuda">No se borró: queda guardado para saber qué se anuló y por qué.</p>' : '') +
       '</div>' +

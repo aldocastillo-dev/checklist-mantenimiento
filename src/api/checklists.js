@@ -92,10 +92,11 @@ async function listar(req, res, u) {
     f.cambios = await historial(id, u.token);
     return res.status(200).json({ checklist: f });
   }
-  // Sin rango: los 200 más recientes. Con rango de fechas de turno: todos los del rango (hasta 1000).
+  // Sin rango: los 200 enviados más recientemente (así un checklist atrasado de un turno antiguo no queda fuera).
+  // Con rango de fechas de turno: todos los del rango (hasta 1000). El orden en pantalla lo elige la bandeja.
   const desde = fechaParam(req, 'desde'), hasta = fechaParam(req, 'hasta');
   if (desde && hasta && desde > hasta) throw new ErrorHttp(400, 'validacion', 'La fecha «desde» es posterior a la fecha «hasta».');
-  let q = 'checklists?select=' + COLS_LISTA + ',' + COLS_ACT + '&order=fecha_turno.desc,creado_en.desc';
+  let q = 'checklists?select=' + COLS_LISTA + ',' + COLS_ACT + '&order=creado_en.desc';
   if (desde) q += '&fecha_turno=gte.' + desde;
   if (hasta) q += '&fecha_turno=lte.' + hasta;
   q += '&limit=' + (desde || hasta ? 1000 : 200);

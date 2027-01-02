@@ -404,3 +404,4 @@ body.con-doc { overflow: hidden; }
 .tabla-resumen td { text-align: right; }
 .tabla-resumen .fila-total th, .tabla-resumen .fila-total td { font-weight: 700; background: var(--apoyo); }
 .tabla-resumen .btn-link { padding: 0; min-height: 0; text-align: left; }
+.aviso-fecha { color: var(--alerta); font-weight: 700; }
